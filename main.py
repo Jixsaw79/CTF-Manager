@@ -226,14 +226,14 @@ class CTFManager:
 
         except OSError as error:
             messagebox.showerror(
-                "Export error", f"Could not export CSV files:\\n{error}"
+                "Export error", f"Could not export CSV files:\n{error}"
             )
             return
 
         messagebox.showinfo(
             "Export complete",
-            "Your data was exported successfully:\\n\\n"
-            "• competitions.csv\\n"
+            "Your data was exported successfully:\n\n"
+            "• competitions.csv\n"
             "• challenges.csv",
             parent=self.root
         )
