@@ -16,42 +16,118 @@ APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
 DATA_FILE = APP_DIR / "ctf_data.json"
 
 
+def normalize_data(data):
+    """Validate and migrate saved data while preserving unknown future fields."""
+    if not isinstance(data, dict):
+        raise ValueError("The data file must contain a JSON object.")
+
+    list_fields = ("competitions", "challenges", "categories", "sessions",
+                   "collections", "learning_paths")
+    for field in list_fields:
+        data.setdefault(field, [])
+        if not isinstance(data[field], list):
+            raise ValueError(f"The '{field}' field must be a list.")
+
+    for field in ("competitions", "challenges", "sessions", "learning_paths"):
+        if not all(isinstance(item, dict) for item in data[field]):
+            raise ValueError(f"The '{field}' list contains an invalid record.")
+
+    if not isinstance(data.get("goals", {}), dict):
+        data["goals"] = {}
+    data.setdefault("goals", {})
+    data["goals"].setdefault("weekly_hours", 5)
+    data["goals"].setdefault("daily_minutes", 30)
+
+    if not isinstance(data.get("settings", {}), dict):
+        data["settings"] = {}
+    data.setdefault("settings", {})
+    if data["settings"].get("theme") not in ("Light", "Dark"):
+        data["settings"]["theme"] = "Light"
+
+    data["categories"] = [
+        item.strip() for item in data["categories"]
+        if isinstance(item, str) and item.strip()
+    ]
+    data["collections"] = list(dict.fromkeys(
+        item.strip() for item in data["collections"]
+        if isinstance(item, str) and item.strip()
+    ))
+
+    for competition in data["competitions"]:
+        if not competition.get("id"):
+            competition["id"] = uuid.uuid4().hex
+
+    for challenge in data["challenges"]:
+        if not challenge.get("id"):
+            challenge["id"] = uuid.uuid4().hex
+        for field in ("attachments", "tags", "collections", "dependencies"):
+            value = challenge.get(field, [])
+            if not isinstance(value, list):
+                value = []
+            challenge[field] = [item for item in value if isinstance(item, str)]
+        for field in ("name", "category", "flag", "writeup", "progress",
+                      "difficulty", "priority", "next_review", "last_reviewed"):
+            if field in challenge and not isinstance(challenge[field], str):
+                challenge[field] = str(challenge[field])
+        try:
+            challenge["points"] = max(0, int(challenge.get("points", 0)))
+        except (TypeError, ValueError):
+            challenge["points"] = 0
+        if not isinstance(challenge.get("review_history", []), list):
+            challenge["review_history"] = []
+
+        category = challenge.get("category", "").strip()
+        if category and category.casefold() not in {
+            item.casefold() for item in data["categories"]
+        }:
+            data["categories"].append(category)
+
+    for session in data["sessions"]:
+        if not session.get("id"):
+            session["id"] = uuid.uuid4().hex
+        try:
+            session["duration"] = max(0, int(session.get("duration", 0)))
+        except (TypeError, ValueError):
+            session["duration"] = 0
+        for field in ("date", "category", "notes", "competition_id"):
+            if field in session and not isinstance(session[field], str):
+                session[field] = str(session[field])
+
+    for path in data["learning_paths"]:
+        if not path.get("id"):
+            path["id"] = uuid.uuid4().hex
+        if not isinstance(path.get("name", ""), str):
+            path["name"] = str(path.get("name", ""))
+        if not isinstance(path.get("challenge_ids", []), list):
+            path["challenge_ids"] = []
+        path["challenge_ids"] = [
+            item for item in path["challenge_ids"] if isinstance(item, str)
+        ]
+
+    return data
+
+
 def load_data():
-    """Load saved competitions and challenges."""
+    """Load saved data, applying safe defaults and migrations."""
+    empty_data = {
+        "competitions": [], "challenges": [], "categories": [], "sessions": [],
+        "collections": [], "learning_paths": [],
+        "goals": {"weekly_hours": 5, "daily_minutes": 30},
+        "settings": {"theme": "Light"}
+    }
     if not DATA_FILE.exists():
-        return {"competitions": [], "challenges": [], "categories": [], "sessions": [], "goals": {"weekly_hours": 5, "daily_minutes": 30}}
+        return normalize_data(empty_data)
 
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-        data.setdefault("competitions", [])
-        data.setdefault("challenges", [])
-        data.setdefault("categories", [])
-        data.setdefault("sessions", [])
-        data.setdefault("goals", {"weekly_hours": 5, "daily_minutes": 30})
-        data["goals"].setdefault("weekly_hours", 5)
-        data["goals"].setdefault("daily_minutes", 30)
-        # Rebuild category names from saved challenges as a migration safeguard.
-        for challenge in data["challenges"]:
-            category = challenge.get("category", "").strip()
-            if category and category.casefold() not in {
-                item.casefold() for item in data["categories"]
-            }:
-                data["categories"].append(category)
-        # Give older competitions an ID so challenges can link to them safely.
-        for competition in data["competitions"]:
-            competition.setdefault("id", uuid.uuid4().hex)
-        # Give older challenges stable IDs and an empty attachment list.
-        for challenge in data["challenges"]:
-            challenge.setdefault("id", uuid.uuid4().hex)
-            challenge.setdefault("attachments", [])
-        return data
-    except (json.JSONDecodeError, OSError):
+            return normalize_data(json.load(file))
+    except (json.JSONDecodeError, OSError, TypeError, ValueError) as error:
         messagebox.showwarning(
             "Data warning",
-            "The data file could not be read. Starting with empty data."
+            "The data file is invalid or could not be read. Starting with empty data.\n"
+            f"Your original file has not been deleted.\n\nDetails: {error}"
         )
-        return {"competitions": [], "challenges": [], "categories": [], "sessions": [], "goals": {"weekly_hours": 5, "daily_minutes": 30}}
+        return normalize_data(empty_data)
 
 
 def create_automatic_backup():
@@ -1603,47 +1679,15 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             )
             return
 
-        if not isinstance(restored_data, dict):
+        try:
+            restored_data = normalize_data(restored_data)
+        except (TypeError, ValueError) as error:
             messagebox.showerror(
                 "Invalid backup",
-                "This file is not a valid CTF Manager backup.",
+                f"This file is not a valid CTF Manager backup:\\n{error}",
                 parent=self.root
             )
             return
-
-        restored_data.setdefault("competitions", [])
-        restored_data.setdefault("challenges", [])
-        restored_data.setdefault("categories", [])
-        restored_data.setdefault("sessions", [])
-        restored_data.setdefault("goals", {"weekly_hours": 5, "daily_minutes": 30})
-        restored_data["goals"].setdefault("weekly_hours", 5)
-        restored_data["goals"].setdefault("daily_minutes", 30)
-        for challenge in restored_data["challenges"]:
-            category = challenge.get("category", "").strip()
-            if category and category.casefold() not in {
-                item.casefold() for item in restored_data["categories"]
-            }:
-                restored_data["categories"].append(category)
-        if (
-            not isinstance(restored_data["competitions"], list)
-            or not isinstance(restored_data["challenges"], list)
-            or not isinstance(restored_data["sessions"], list)
-            or not all(isinstance(item, dict) for item in restored_data["competitions"])
-            or not all(isinstance(item, dict) for item in restored_data["challenges"])
-            or not all(isinstance(item, dict) for item in restored_data["sessions"])
-        ):
-            messagebox.showerror(
-                "Invalid backup",
-                "The backup must contain valid competition and challenge lists.",
-                parent=self.root
-            )
-            return
-
-        for competition in restored_data["competitions"]:
-            competition.setdefault("id", uuid.uuid4().hex)
-        for challenge in restored_data["challenges"]:
-            challenge.setdefault("id", uuid.uuid4().hex)
-            challenge.setdefault("attachments", [])
 
         if not messagebox.askyesno(
             "Confirm restore",
@@ -3760,15 +3804,14 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
             collections_entry.insert(0, ", ".join(existing.get("collections", [])))
+            flag_entry.insert(0, existing.get("flag", ""))
+            writeup_text.insert("1.0", existing.get("writeup", ""))
             existing_dependencies = set(existing.get("dependencies", []))
             for index, prerequisite in enumerate(available_prerequisites):
                 if prerequisite.get("id") in existing_dependencies:
                     dependency_list.selection_set(index)
         elif template:
             tags_entry.insert(0, ", ".join(template.get("tags", [])))
-            flag_entry.insert(0, existing.get("flag", ""))
-            writeup_text.insert("1.0", existing.get("writeup", ""))
-        elif template:
             writeup_text.insert("1.0", template.get("writeup", ""))
 
         def save_challenge():
