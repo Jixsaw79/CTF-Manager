@@ -64,11 +64,14 @@ class CTFManager:
         notebook = ttk.Notebook(self.root)
         notebook.pack(fill="both", expand=True, padx=20, pady=(0, 12))
 
+        self.dashboard_tab = ttk.Frame(notebook, padding=15)
         self.competition_tab = ttk.Frame(notebook, padding=15)
         self.challenge_tab = ttk.Frame(notebook, padding=15)
+        notebook.add(self.dashboard_tab, text="Dashboard")
         notebook.add(self.competition_tab, text="Competitions")
         notebook.add(self.challenge_tab, text="Challenges")
 
+        self.create_dashboard_tab()
         self.create_competition_tab()
         self.create_challenge_tab()
 
@@ -76,6 +79,91 @@ class CTFManager:
             self.root, text="Ready", anchor="w", padding=(20, 8)
         )
         self.status.pack(fill="x")
+
+    def create_dashboard_tab(self):
+        """Create the statistics dashboard."""
+        ttk.Label(
+            self.dashboard_tab, text="Your CTF Overview",
+            font=("Segoe UI", 16, "bold")
+        ).pack(anchor="w", pady=(0, 14))
+
+        cards = ttk.Frame(self.dashboard_tab)
+        cards.pack(fill="x")
+
+        self.stat_values = {}
+        statistics = [
+            ("Competitions", "competitions"),
+            ("Total challenges", "challenges"),
+            ("Flags captured", "captured"),
+            ("Points earned", "points")
+        ]
+
+        for column, (label, key) in enumerate(statistics):
+            card = ttk.LabelFrame(cards, text=label, padding=12)
+            card.grid(row=0, column=column, sticky="nsew", padx=5)
+            cards.columnconfigure(column, weight=1)
+
+            value = ttk.Label(
+                card, text="0", font=("Segoe UI", 20, "bold")
+            )
+            value.pack()
+            self.stat_values[key] = value
+
+        category_frame = ttk.LabelFrame(
+            self.dashboard_tab, text="Challenges by category", padding=12
+        )
+        category_frame.pack(fill="both", expand=True, pady=(18, 0))
+
+        self.category_stats = tk.Text(
+            category_frame, height=12, wrap="word",
+            font=("Segoe UI", 10), state="disabled",
+            relief="flat", background=self.root.cget("background")
+        )
+        self.category_stats.pack(fill="both", expand=True)
+
+    def refresh_dashboard(self):
+        """Recalculate and display statistics from saved records."""
+        challenges = self.data["challenges"]
+        captured = [
+            challenge for challenge in challenges if challenge.get("flag", "").strip()
+        ]
+        points_earned = sum(
+            int(challenge.get("points", 0)) for challenge in captured
+        )
+
+        self.stat_values["competitions"].config(
+            text=str(len(self.data["competitions"]))
+        )
+        self.stat_values["challenges"].config(text=str(len(challenges)))
+        self.stat_values["captured"].config(text=str(len(captured)))
+        self.stat_values["points"].config(text=str(points_earned))
+
+        categories = {}
+        for challenge in challenges:
+            category = challenge.get("category", "").strip() or "Uncategorised"
+            if category not in categories:
+                categories[category] = {"total": 0, "captured": 0}
+            categories[category]["total"] += 1
+            if challenge.get("flag", "").strip():
+                categories[category]["captured"] += 1
+
+        self.category_stats.config(state="normal")
+        self.category_stats.delete("1.0", tk.END)
+
+        if categories:
+            for category in sorted(categories, key=str.lower):
+                stats = categories[category]
+                self.category_stats.insert(
+                    tk.END,
+                    f"{category}: {stats['captured']} solved / "
+                    f"{stats['total']} total challenges\n"
+                )
+        else:
+            self.category_stats.insert(
+                "1.0", "No challenges added yet."
+            )
+
+        self.category_stats.config(state="disabled")
 
     def create_competition_tab(self):
         toolbar = ttk.Frame(self.competition_tab)
@@ -547,6 +635,7 @@ class CTFManager:
 
         self.filter_challenges()
         self.show_competition_details()
+        self.refresh_dashboard()
 
     def filter_challenges(self, *args):
         """Filter challenges by name, category, or competition."""
