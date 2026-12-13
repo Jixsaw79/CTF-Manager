@@ -9,6 +9,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Dedicated challenge workspace with editable progress, captured flag, persistent working notes, writeup access, and attachment opening.
 - CTF intelligence insights showing strongest and weakest categories, average tracked challenge time from timer sessions, and practice hours over the last seven days.
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
+- Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 
 - Study goals: set weekly practice-hour and daily practice-minute targets, with live progress bars calculated from logged sessions.
 
@@ -69,4 +70,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 3.5.
+Early development — Version 3.6.
