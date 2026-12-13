@@ -1,5 +1,6 @@
 import csv
 import json
+from datetime import datetime
 import uuid
 import shutil
 import webbrowser
@@ -36,10 +37,40 @@ def load_data():
         return {"competitions": [], "challenges": []}
 
 
+def create_automatic_backup():
+    """Create a timestamped backup and keep only the 10 newest backups."""
+    if not DATA_FILE.exists():
+        return None
+
+    backup_folder = Path("backups")
+    backup_folder.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    backup_path = backup_folder / f"ctf_backup_{timestamp}.json"
+    shutil.copy2(DATA_FILE, backup_path)
+
+    backups = sorted(
+        backup_folder.glob("ctf_backup_*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True
+    )
+    for old_backup in backups[10:]:
+        old_backup.unlink()
+
+    return backup_path
+
+
 def save_data(data):
-    """Save all application data to JSON."""
-    with DATA_FILE.open("w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4)
+    """Back up existing data, then safely replace the JSON file."""
+    create_automatic_backup()
+
+    temporary_file = DATA_FILE.with_name(DATA_FILE.name + ".tmp")
+    try:
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)
+        temporary_file.replace(DATA_FILE)
+    finally:
+        if temporary_file.exists():
+            temporary_file.unlink()
 
 
 class CTFManager:
