@@ -1,5 +1,6 @@
 import calendar
 import csv
+import html
 import json
 from datetime import datetime, timedelta
 import uuid
@@ -254,6 +255,11 @@ class CTFManager:
             action_buttons, text="Export CSV",
             command=self.export_csv
         ).pack(side="right")
+
+        ttk.Button(
+            action_buttons, text="Export Report",
+            command=self.export_report
+        ).pack(side="right", padx=(8, 0))
 
         cards = ttk.Frame(self.dashboard_tab)
         cards.pack(fill="x")
@@ -1148,6 +1154,130 @@ class CTFManager:
             if len(errors) > 8:
                 summary += f"\\n...and {len(errors) - 8} more."
         messagebox.showinfo("CSV import complete", summary, parent=self.root)
+
+    def export_report(self):
+        """Create a printable HTML report without exposing flags or writeups."""
+        destination = filedialog.asksaveasfilename(
+            title="Save CTF performance report",
+            defaultextension=".html",
+            filetypes=[("HTML report", "*.html")],
+            initialfile="ctf_performance_report.html"
+        )
+        if not destination:
+            return
+
+        competitions = self.data.get("competitions", [])
+        challenges = self.data.get("challenges", [])
+        sessions = self.data.get("sessions", [])
+        solved = [
+            item for item in challenges
+            if item.get("progress") == "Solved" or item.get("flag", "").strip()
+        ]
+        captured_points = sum(
+            int(item.get("points", 0)) for item in solved
+        )
+        total_points = sum(int(item.get("points", 0)) for item in challenges)
+        practice_minutes = sum(
+            max(0, int(session.get("duration", 0))) for session in sessions
+        )
+        category_stats = {}
+        for challenge in challenges:
+            category = challenge.get("category", "Uncategorised") or "Uncategorised"
+            stats = category_stats.setdefault(category, {"total": 0, "solved": 0})
+            stats["total"] += 1
+            if challenge in solved:
+                stats["solved"] += 1
+
+        def cell(value):
+            return html.escape(str(value if value not in (None, "") else "—"))
+
+        category_rows = "".join(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.1f}%</td></tr>".format(
+                cell(category), stats["total"], stats["solved"],
+                stats["solved"] / stats["total"] * 100 if stats["total"] else 0
+            )
+            for category, stats in sorted(category_stats.items(), key=lambda item: item[0].casefold())
+        ) or '<tr><td colspan="4">No challenge data</td></tr>'
+
+        competition_rows = "".join(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                cell(item.get("name")), cell(item.get("platform")),
+                cell(item.get("status")), cell(item.get("final_rank")),
+                cell(item.get("total_points", 0))
+            )
+            for item in competitions
+        ) or '<tr><td colspan="5">No competitions recorded</td></tr>'
+
+        challenge_rows = "".join(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+                cell(item.get("name")), cell(item.get("category")),
+                cell(item.get("points", 0)),
+                cell(item.get("progress", "Solved" if item.get("flag", "").strip() else "Not Started")),
+                "Solved" if item in solved else "Unsolved"
+            )
+            for item in challenges
+        ) or '<tr><td colspan="5">No challenges recorded</td></tr>'
+
+        generated = datetime.now().strftime("%d %B %Y, %I:%M %p")
+        success_rate = len(solved) / len(challenges) * 100 if challenges else 0
+        report = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTF Manager Performance Report</title>
+<style>
+body{{font-family:Arial,sans-serif;color:#172033;margin:36px;line-height:1.5}}
+h1{{margin-bottom:4px}} .muted{{color:#64748b}}
+.cards{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}}
+.card{{border:1px solid #dce2ec;border-radius:8px;padding:14px}}
+.value{{font-size:24px;font-weight:bold}} section{{margin-top:28px}}
+table{{width:100%;border-collapse:collapse;margin-top:10px}}
+th,td{{border:1px solid #dce2ec;padding:9px;text-align:left}}
+th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:avoid}}}}
+@media(max-width:700px){{body{{margin:16px}}.cards{{grid-template-columns:repeat(2,1fr)}}}}
+</style>
+</head>
+<body>
+<h1>CTF Manager — Performance Report</h1>
+<p class="muted">Generated {cell(generated)}</p>
+<div class="cards">
+<div class="card"><div class="muted">Competitions</div><div class="value">{len(competitions)}</div></div>
+<div class="card"><div class="muted">Challenges</div><div class="value">{len(challenges)}</div></div>
+<div class="card"><div class="muted">Solved</div><div class="value">{len(solved)}</div></div>
+<div class="card"><div class="muted">Success rate</div><div class="value">{success_rate:.1f}%</div></div>
+<div class="card"><div class="muted">Points earned</div><div class="value">{captured_points}</div></div>
+<div class="card"><div class="muted">Available challenge points</div><div class="value">{total_points}</div></div>
+<div class="card"><div class="muted">Practice sessions</div><div class="value">{len(sessions)}</div></div>
+<div class="card"><div class="muted">Practice hours</div><div class="value">{practice_minutes / 60:.1f}</div></div>
+</div>
+<section><h2>Category performance</h2>
+<table><thead><tr><th>Category</th><th>Challenges</th><th>Solved</th><th>Success rate</th></tr></thead>
+<tbody>{category_rows}</tbody></table></section>
+<section><h2>Competition history</h2>
+<table><thead><tr><th>Competition</th><th>Platform</th><th>Status</th><th>Final rank</th><th>Points</th></tr></thead>
+<tbody>{competition_rows}</tbody></table></section>
+<section><h2>Challenge records</h2>
+<table><thead><tr><th>Challenge</th><th>Category</th><th>Points</th><th>Progress</th><th>Result</th></tr></thead>
+<tbody>{challenge_rows}</tbody></table></section>
+<p class="muted">This report intentionally excludes captured flag values, writeups, and attachment contents.</p>
+</body></html>"""
+
+        try:
+            Path(destination).write_text(report, encoding="utf-8")
+        except OSError as error:
+            messagebox.showerror(
+                "Report export error", f"Could not save the report:\\n{error}",
+                parent=self.root
+            )
+            return
+
+        messagebox.showinfo(
+            "Report exported",
+            "Your printable CTF performance report was saved successfully.",
+            parent=self.root
+        )
+        self.status.config(text=f"Performance report exported to: {destination}")
 
     def export_csv(self):
         """Export competitions and challenges as Excel-friendly CSV files."""
