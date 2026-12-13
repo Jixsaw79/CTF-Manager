@@ -7,7 +7,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Add, edit, and delete CTF competitions.
 - Store each competition's platform, date, and description.
 - View saved competition details in the application.
-- Add and delete challenges with a category and point value.
+- Add, edit, and delete challenges with a category and point value.
 - Assign each challenge to a CTF competition or leave it unassigned.
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
 - Save data locally in a JSON file.
@@ -41,4 +41,4 @@ The application creates `ctf_data.json` automatically when data is first saved.
 
 ## Project status
 
-Early development — Version 0.3.
+Early development — Version 0.4.
