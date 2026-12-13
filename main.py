@@ -550,6 +550,20 @@ class CTFManager:
             "<<ComboboxSelected>>", self.filter_challenges
         )
 
+        ttk.Label(filter_frame, text="Sort by:").pack(side="left", padx=(12, 0))
+        self.challenge_sort = tk.StringVar(value="Default")
+        sort_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_sort,
+            values=[
+                "Default", "Name (A-Z)", "Points (High-Low)",
+                "Points (Low-High)", "Difficulty (Hardest)",
+                "Priority (High-Low)", "Unsolved First", "Solved First"
+            ],
+            state="readonly", width=21
+        )
+        sort_combo.pack(side="left", padx=6)
+        sort_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
+
         self.challenge_search.trace_add(
             "write", self.filter_challenges
         )
@@ -1027,10 +1041,11 @@ class CTFManager:
         self.filter_challenges()
 
     def filter_challenges(self, *args):
-        """Filter challenges by text, completion status, and category."""
+        """Filter and sort challenges using the selected controls."""
         query = self.challenge_search.get().strip().lower()
         status_filter = self.challenge_status_filter.get()
         category_filter = self.challenge_category_filter.get()
+        sort_option = self.challenge_sort.get()
 
         categories = sorted({
             challenge.get("category", "").strip() or "Uncategorised"
@@ -1042,8 +1057,7 @@ class CTFManager:
             self.challenge_category_filter.set("All categories")
             category_filter = "All categories"
 
-        self.visible_challenges = []
-        self.challenge_list.delete(0, tk.END)
+        filtered_challenges = []
         for challenge in self.data["challenges"]:
             competition_name = "Unassigned"
             for competition in self.data["competitions"]:
@@ -1060,7 +1074,6 @@ class CTFManager:
             ]).lower()
 
             is_solved = bool(challenge.get("flag", "").strip())
-
             if query and query not in searchable_text:
                 continue
             if status_filter == "Solved" and not is_solved:
@@ -1071,11 +1084,60 @@ class CTFManager:
             challenge_category = (
                 challenge.get("category", "").strip() or "Uncategorised"
             )
-            if category_filter != "All categories":
-                if challenge_category.lower() != category_filter.lower():
-                    continue
+            if (
+                category_filter != "All categories"
+                and challenge_category.lower() != category_filter.lower()
+            ):
+                continue
 
-            self.visible_challenges.append(challenge)
+            filtered_challenges.append(challenge)
+
+        difficulty_order = {"Easy": 1, "Medium": 2, "Hard": 3, "Insane": 4}
+        priority_order = {"Low": 1, "Normal": 2, "High": 3}
+        if sort_option == "Name (A-Z)":
+            filtered_challenges.sort(
+                key=lambda item: item.get("name", "").lower()
+            )
+        elif sort_option == "Points (High-Low)":
+            filtered_challenges.sort(
+                key=lambda item: int(item.get("points", 0)), reverse=True
+            )
+        elif sort_option == "Points (Low-High)":
+            filtered_challenges.sort(
+                key=lambda item: int(item.get("points", 0))
+            )
+        elif sort_option == "Difficulty (Hardest)":
+            filtered_challenges.sort(
+                key=lambda item: difficulty_order.get(
+                    item.get("difficulty", "Medium"), 0
+                ),
+                reverse=True
+            )
+        elif sort_option == "Priority (High-Low)":
+            filtered_challenges.sort(
+                key=lambda item: priority_order.get(
+                    item.get("priority", "Normal"), 0
+                ),
+                reverse=True
+            )
+        elif sort_option == "Unsolved First":
+            filtered_challenges.sort(
+                key=lambda item: bool(item.get("flag", "").strip())
+            )
+        elif sort_option == "Solved First":
+            filtered_challenges.sort(
+                key=lambda item: not bool(item.get("flag", "").strip())
+            )
+
+        self.visible_challenges = filtered_challenges
+        self.challenge_list.delete(0, tk.END)
+        for challenge in self.visible_challenges:
+            competition_name = "Unassigned"
+            for competition in self.data["competitions"]:
+                if competition.get("id") == challenge.get("competition_id"):
+                    competition_name = competition.get("name", "Unnamed competition")
+                    break
+
             item = (
                 f"{challenge.get('name', 'Unnamed')}  |  "
                 f"{challenge.get('category', 'Uncategorised')}  |  "
@@ -1088,7 +1150,6 @@ class CTFManager:
             self.challenge_list.insert(tk.END, item)
 
         self.show_challenge_details()
-
 
 if __name__ == "__main__":
     window = tk.Tk()
