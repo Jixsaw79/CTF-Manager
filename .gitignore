@@ -8,3 +8,6 @@ ctf_data.json
 
 # User-added challenge evidence files
 attachments/
+
+# Automatic local data backups
+backups/
