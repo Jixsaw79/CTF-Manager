@@ -4,6 +4,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 
 ## Current features
 
+- Practice session tracker: record date, duration, category, related competition, and notes; view session history and total practice hours.
+
 - Dashboard with competition, challenge, captured-flag, and earned-point totals.
 - Personal challenge performance metrics: solved count, success rate, unsolved count, average points per solve, and category-wise success rates.
 - Visual challenge analytics for category, progress status, and difficulty distributions.
@@ -59,4 +61,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 2.8.
+Early development — Version 2.9.
