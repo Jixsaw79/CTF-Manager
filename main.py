@@ -285,6 +285,12 @@ class CTFManager:
         style.map("Quiet.TButton", background=[("active", c["hover"])],
                   foreground=[("active", c["foreground"])])
         style.configure("Compact.TButton", padding=(9, 6), font=("Segoe UI", 9))
+        style.configure("Compact.TMenubutton", padding=(9, 6),
+                        font=("Segoe UI", 9), background=c["surface"],
+                        foreground=c["foreground"], bordercolor=c["border"])
+        style.map("Compact.TMenubutton",
+                  background=[("active", c["hover"])],
+                  foreground=[("active", c["foreground"])])
         style.configure("Primary.TButton", padding=(14, 8), background=c["accent"],
                         foreground="#ffffff", bordercolor=c["accent"],
                         font=("Segoe UI", 10, "bold"))
@@ -2198,12 +2204,22 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         )
         right.pack(side="right", fill="both", expand=True)
 
+        competition_details_frame = ttk.Frame(right)
+        competition_details_frame.pack(fill="both", expand=True)
         self.competition_details = tk.Text(
-            right, height=12, wrap="word",
+            competition_details_frame, height=12, wrap="word",
             font=("Segoe UI", 10), state="disabled",
-            relief="flat", background=self.root.cget("background")
+            relief="flat"
         )
-        self.competition_details.pack(fill="both", expand=True)
+        competition_details_scroll = ttk.Scrollbar(
+            competition_details_frame, orient="vertical",
+            command=self.competition_details.yview
+        )
+        self.competition_details.configure(
+            yscrollcommand=competition_details_scroll.set
+        )
+        self.competition_details.pack(side="left", fill="both", expand=True)
+        competition_details_scroll.pack(side="right", fill="y")
 
     def create_challenge_tab(self):
         toolbar = ttk.Frame(self.challenge_tab)
@@ -2239,7 +2255,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
 
         tools_button = ttk.Menubutton(
             primary_actions, text="More Tools  ▾",
-            style="Compact.TButton"
+            style="Compact.TMenubutton"
         )
         tools_button.pack(side="right")
         self.tools_menu = tk.Menu(
@@ -2410,12 +2426,21 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         )
         self.writeup_button.pack(side="left")
 
+        challenge_details_body = ttk.Frame(details_frame)
+        challenge_details_body.pack(fill="both", expand=True)
         self.challenge_details = tk.Text(
-            details_frame, height=8, wrap="word",
-            font=("Segoe UI", 10), state="disabled",
-            relief="flat", background=self.root.cget("background")
+            challenge_details_body, height=8, wrap="word",
+            font=("Segoe UI", 10), state="disabled", relief="flat"
         )
-        self.challenge_details.pack(fill="both", expand=True)
+        challenge_details_scroll = ttk.Scrollbar(
+            challenge_details_body, orient="vertical",
+            command=self.challenge_details.yview
+        )
+        self.challenge_details.configure(
+            yscrollcommand=challenge_details_scroll.set
+        )
+        self.challenge_details.pack(side="left", fill="both", expand=True)
+        challenge_details_scroll.pack(side="right", fill="y")
 
     def competition_form(self, title, existing=None):
         """Open a form for adding or editing a competition."""
