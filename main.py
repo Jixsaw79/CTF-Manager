@@ -2094,6 +2094,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             command=self.manage_categories
         ).pack(side="left")
 
+        ttk.Button(
+            toolbar, text="Manage Collections",
+            command=self.manage_collections
+        ).pack(side="left", padx=8)
+
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
 
@@ -2130,6 +2135,16 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         )
         archive_combo.pack(side="left", padx=(6, 16))
         archive_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
+
+        ttk.Label(filter_frame, text="Collection:").pack(side="left")
+        self.challenge_collection_filter = tk.StringVar(value="All collections")
+        collection_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_collection_filter,
+            values=["All collections"], state="readonly", width=18
+        )
+        collection_combo.pack(side="left", padx=(6, 16))
+        self.challenge_collection_filter_combo = collection_combo
+        collection_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
         ttk.Label(filter_frame, text="Flag:").pack(side="left")
         self.challenge_status_filter = tk.StringVar(value="All")
@@ -2779,7 +2794,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
                 f"Archive status\n{'Archived' if challenge.get('archived', False) else 'Active'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
-                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
+                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"
                 f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
@@ -3674,9 +3689,20 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             command=insert_writeup_template
         ).pack(anchor="w", pady=(5, 0))
 
+        ttk.Label(frame, text="Collections").grid(
+            row=12, column=0, sticky="w", pady=6
+        )
+        collections_entry = ttk.Entry(frame, width=35)
+        collections_entry.grid(row=12, column=1, pady=6)
+        ttk.Label(
+            frame, text="Separate collection names with commas",
+            font=("Segoe UI", 8)
+        ).grid(row=13, column=1, sticky="w")
+
         new_challenge_id = uuid.uuid4().hex
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
+            collections_entry.insert(0, ", ".join(existing.get("collections", [])))
         elif template:
             tags_entry.insert(0, ", ".join(template.get("tags", [])))
             flag_entry.insert(0, existing.get("flag", ""))
@@ -3731,6 +3757,10 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                     tag.strip() for tag in tags_entry.get().split(",")
                     if tag.strip()
                 )),
+                "collections": list(dict.fromkeys(
+                    item.strip() for item in collections_entry.get().split(",")
+                    if item.strip()
+                )),
                 "competition_id": competition_id,
                 "flag": flag_entry.get().strip(),
                 "writeup": writeup_text.get("1.0", "end").strip()
@@ -3748,7 +3778,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=12, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=14, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -3800,6 +3830,102 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.refresh_dashboard()
         self.refresh_sessions()
 
+    def manage_collections(self):
+        """Create and remove reusable challenge collections."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Manage Challenge Collections")
+        dialog.geometry("440x430")
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame, text="Challenge Collections",
+            font=("Segoe UI", 16, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Create groups such as Must Solve, OSINT Practice, or Exam Preparation.",
+            wraplength=390
+        ).pack(anchor="w", pady=(4, 12))
+
+        list_frame = ttk.Frame(frame)
+        list_frame.pack(fill="both", expand=True)
+        collection_list = tk.Listbox(
+            list_frame, height=10, exportselection=False
+        )
+        collection_list.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical", command=collection_list.yview
+        )
+        scrollbar.pack(side="right", fill="y")
+        collection_list.configure(yscrollcommand=scrollbar.set)
+
+        def refresh_collection_list():
+            collection_list.delete(0, tk.END)
+            for name in sorted(self.data.get("collections", []), key=str.casefold):
+                collection_list.insert(tk.END, name)
+
+        entry = ttk.Entry(frame)
+        entry.pack(fill="x", pady=(10, 6))
+
+        def add_collection():
+            name = entry.get().strip()
+            if not name:
+                return
+            collections = self.data.setdefault("collections", [])
+            if name.casefold() in {item.casefold() for item in collections}:
+                messagebox.showinfo(
+                    "Already exists", "A collection with that name already exists.",
+                    parent=dialog
+                )
+                return
+            collections.append(name)
+            if self.save_and_refresh():
+                entry.delete(0, tk.END)
+                refresh_collection_list()
+
+        def delete_collection():
+            selected = collection_list.curselection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select a collection", "Choose a collection to delete.",
+                    parent=dialog
+                )
+                return
+            name = collection_list.get(selected[0])
+            if not messagebox.askyesno(
+                "Delete collection",
+                f"Delete '{name}'? Challenges will remain; only this grouping will be removed.",
+                parent=dialog
+            ):
+                return
+            self.data["collections"] = [
+                item for item in self.data.get("collections", [])
+                if item.casefold() != name.casefold()
+            ]
+            for challenge in self.data.get("challenges", []):
+                challenge["collections"] = [
+                    item for item in challenge.get("collections", [])
+                    if item.casefold() != name.casefold()
+                ]
+            if self.save_and_refresh():
+                refresh_collection_list()
+
+        actions = ttk.Frame(frame)
+        actions.pack(fill="x", pady=(4, 0))
+        ttk.Button(
+            actions, text="Add Collection", command=add_collection
+        ).pack(side="left")
+        ttk.Button(
+            actions, text="Delete Selected", command=delete_collection
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            actions, text="Close", command=dialog.destroy
+        ).pack(side="right")
+        refresh_collection_list()
+
     def toggle_selected_favorite(self):
         """Mark or unmark the selected challenge as a favorite."""
         selected = self.challenge_list.selection()
@@ -3845,6 +3971,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.challenge_search.set("")
         self.challenge_status_filter.set("All")
         self.challenge_favorite_filter.set("All")
+        self.challenge_collection_filter.set("All collections")
         self.challenge_archive_filter.set("Active")
         self.challenge_progress_filter.set("All progress")
         self.challenge_category_filter.set("All categories")
@@ -3859,6 +3986,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         sort_option = self.challenge_sort.get()
         favorite_filter = self.challenge_favorite_filter.get()
         archive_filter = self.challenge_archive_filter.get()
+        collection_filter = self.challenge_collection_filter.get()
 
         categories = sorted({
             item.strip() for item in self.data.get("categories", []) if item.strip()
@@ -3871,6 +3999,18 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         if category_filter not in category_options:
             self.challenge_category_filter.set("All categories")
             category_filter = "All categories"
+
+        collection_names = sorted({
+            name.strip()
+            for challenge in self.data["challenges"]
+            for name in challenge.get("collections", [])
+            if name.strip()
+        }, key=str.casefold)
+        collection_options = ["All collections"] + collection_names
+        self.challenge_collection_filter_combo["values"] = collection_options
+        if collection_filter not in collection_options:
+            self.challenge_collection_filter.set("All collections")
+            collection_filter = "All collections"
 
         filtered_challenges = []
         for challenge in self.data["challenges"]:
@@ -3889,6 +4029,10 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 " ".join(challenge.get("tags", [])),
                 competition_name
             ]).lower()
+
+            challenge_collections = challenge.get("collections", [])
+            if collection_filter != "All collections" and collection_filter not in challenge_collections:
+                continue
 
             is_archived = bool(challenge.get("archived", False))
             if archive_filter == "Active" and is_archived:
