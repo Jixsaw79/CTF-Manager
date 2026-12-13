@@ -1,8 +1,9 @@
+import csv
 import json
 import uuid
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 DATA_FILE = Path("ctf_data.json")
 
@@ -82,10 +83,18 @@ class CTFManager:
 
     def create_dashboard_tab(self):
         """Create the statistics dashboard."""
+        heading = ttk.Frame(self.dashboard_tab)
+        heading.pack(fill="x", pady=(0, 14))
+
         ttk.Label(
-            self.dashboard_tab, text="Your CTF Overview",
+            heading, text="Your CTF Overview",
             font=("Segoe UI", 16, "bold")
-        ).pack(anchor="w", pady=(0, 14))
+        ).pack(side="left")
+
+        ttk.Button(
+            heading, text="Export CSV",
+            command=self.export_csv
+        ).pack(side="right")
 
         cards = ttk.Frame(self.dashboard_tab)
         cards.pack(fill="x")
@@ -164,6 +173,71 @@ class CTFManager:
             )
 
         self.category_stats.config(state="disabled")
+
+    def export_csv(self):
+        """Export competitions and challenges as Excel-friendly CSV files."""
+        folder = filedialog.askdirectory(
+            title="Choose a folder for the CSV exports"
+        )
+        if not folder:
+            return
+
+        export_folder = Path(folder)
+        competition_names = {
+            competition.get("id"): competition.get("name", "")
+            for competition in self.data["competitions"]
+        }
+
+        competition_fields = [
+            "name", "platform", "date", "description"
+        ]
+        challenge_fields = [
+            "name", "category", "points", "competition",
+            "flag", "writeup"
+        ]
+
+        try:
+            with (export_folder / "competitions.csv").open(
+                "w", newline="", encoding="utf-8-sig"
+            ) as file:
+                writer = csv.DictWriter(file, fieldnames=competition_fields)
+                writer.writeheader()
+                for competition in self.data["competitions"]:
+                    writer.writerow({
+                        field: competition.get(field, "")
+                        for field in competition_fields
+                    })
+
+            with (export_folder / "challenges.csv").open(
+                "w", newline="", encoding="utf-8-sig"
+            ) as file:
+                writer = csv.DictWriter(file, fieldnames=challenge_fields)
+                writer.writeheader()
+                for challenge in self.data["challenges"]:
+                    row = {
+                        field: challenge.get(field, "")
+                        for field in challenge_fields
+                        if field != "competition"
+                    }
+                    row["competition"] = competition_names.get(
+                        challenge.get("competition_id"), "Unassigned"
+                    )
+                    writer.writerow(row)
+
+        except OSError as error:
+            messagebox.showerror(
+                "Export error", f"Could not export CSV files:\\n{error}"
+            )
+            return
+
+        messagebox.showinfo(
+            "Export complete",
+            "Your data was exported successfully:\\n\\n"
+            "• competitions.csv\\n"
+            "• challenges.csv",
+            parent=self.root
+        )
+        self.status.config(text=f"CSV files exported to: {export_folder}")
 
     def create_competition_tab(self):
         toolbar = ttk.Frame(self.competition_tab)
