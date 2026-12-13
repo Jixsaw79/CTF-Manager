@@ -1,4 +1,5 @@
 import json
+import uuid
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -16,6 +17,9 @@ def load_data():
             data = json.load(file)
         data.setdefault("competitions", [])
         data.setdefault("challenges", [])
+        # Give older competitions an ID so challenges can link to them safely.
+        for competition in data["competitions"]:
+            competition.setdefault("id", uuid.uuid4().hex)
         return data
     except (json.JSONDecodeError, OSError):
         messagebox.showwarning(
@@ -210,6 +214,7 @@ class CTFManager:
                 return
 
             competition = {
+                "id": existing.get("id") if existing else uuid.uuid4().hex,
                 "name": name,
                 "platform": entries["platform"].get().strip(),
                 "date": entries["date"].get().strip(),
@@ -269,7 +274,11 @@ class CTFManager:
         if not confirm:
             return
 
-        del self.data["competitions"][index]
+        deleted_competition = self.data["competitions"].pop(index)
+        # Keep its challenges, but make them unassigned.
+        for challenge in self.data["challenges"]:
+            if challenge.get("competition_id") == deleted_competition.get("id"):
+                challenge["competition_id"] = ""
         if self.save_and_refresh():
             self.status.config(text=f"Deleted competition: {name}")
 
@@ -318,6 +327,19 @@ class CTFManager:
         points_entry = ttk.Entry(frame, width=35)
         points_entry.grid(row=2, column=1, pady=6)
 
+        ttk.Label(frame, text="Competition").grid(
+            row=3, column=0, sticky="w", pady=6
+        )
+        competition_options = ["No competition"] + [
+            competition.get("name", "Unnamed competition")
+            for competition in self.data["competitions"]
+        ]
+        competition_combo = ttk.Combobox(
+            frame, width=32, values=competition_options, state="readonly"
+        )
+        competition_combo.grid(row=3, column=1, pady=6)
+        competition_combo.current(0)
+
         def save_challenge():
             name = name_entry.get().strip()
             category = category_entry.get().strip()
@@ -343,17 +365,23 @@ class CTFManager:
                 )
                 return
 
+            selected_competition = competition_combo.current()
+            competition_id = ""
+            if selected_competition > 0:
+                competition_id = self.data["competitions"][selected_competition - 1]["id"]
+
             self.data["challenges"].append({
                 "name": name,
                 "category": category,
-                "points": points
+                "points": points,
+                "competition_id": competition_id
             })
             if self.save_and_refresh():
                 self.status.config(text=f"Added challenge: {name}")
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=3, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -402,10 +430,16 @@ class CTFManager:
 
         self.challenge_list.delete(0, tk.END)
         for challenge in self.data["challenges"]:
+            competition_name = "Unassigned"
+            for competition in self.data["competitions"]:
+                if competition.get("id") == challenge.get("competition_id"):
+                    competition_name = competition.get("name", "Unnamed competition")
+                    break
             item = (
                 f"{challenge.get('name', 'Unnamed')}  |  "
                 f"{challenge.get('category', 'Uncategorised')}  |  "
-                f"{challenge.get('points', 0)} points"
+                f"{challenge.get('points', 0)} points  |  "
+                f"{competition_name}"
             )
             self.challenge_list.insert(tk.END, item)
 
