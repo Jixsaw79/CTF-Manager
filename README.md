@@ -46,11 +46,11 @@ No third-party packages are required for the current version.
 python main.py
 ```
 
-The application creates `ctf_data.json` automatically when data is first saved. Challenge evidence is stored separately in `attachments/`; keep that folder alongside your JSON data. The JSON backup currently stores attachment references, not the actual files.
+The application creates `ctf_data.json` automatically when data is first saved. Before later saves, it creates automatic backups in `backups/` and retains the 10 newest. Challenge evidence is stored separately in `attachments/`; keep that folder alongside your JSON data. JSON backups store attachment references, not the actual files.
 
 ## Planned features
 
 
 ## Project status
 
-Early development — Version 1.8.
+Early development — Version 1.9.
