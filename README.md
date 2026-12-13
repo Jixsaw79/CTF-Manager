@@ -2,7 +2,9 @@
 
 A desktop application for keeping track of Capture The Flag (CTF) competitions and challenges.
 
-## Current features\n\n**Current version: 4.1**
+## Current features
+
+**Current version: 4.1**
 
 - Practice calendar with month navigation, highlighted practice days, current consecutive-day streak, and best-ever streak.
 - Per-challenge practice timer with start, pause, resume, and stop-and-save controls; timed sessions are added to practice history.
@@ -11,7 +13,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
 - Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 - Flag Vault for searching captured flags by challenge, category, or competition; flag values are hidden by default and can be revealed or copied from the vault.
-- Application Settings window with app information, local storage location, open-folder shortcut, backup/restore actions, and a local-data privacy explanation.\n- Windows EXE packaging with a local build script and GitHub Actions workflow; application data, backups, and attachments are stored beside the executable.
+- Application Settings window with app information, local storage location, open-folder shortcut, backup/restore actions, and a local-data privacy explanation.
+- Windows EXE packaging with a local build script and GitHub Actions workflow; application data, backups, and attachments are stored beside the executable.
 - Exportable HTML performance report with competition history, challenge results, category performance, points, and practice statistics; designed for printing or saving as PDF, and excludes captured flag values and writeups.
 - Category-based challenge templates for Web, Forensics, Cryptography, Reverse Engineering, OSINT, Pwn, and Misc; templates prefill suggested points, difficulty, tags, and a structured writeup outline.
 
