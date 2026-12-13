@@ -171,6 +171,21 @@ class CTFManager:
         )
         scrollbar.pack(side="right", fill="y")
         self.challenge_list.config(yscrollcommand=scrollbar.set)
+        self.challenge_list.bind(
+            "<<ListboxSelect>>", self.show_challenge_details
+        )
+
+        details_frame = ttk.LabelFrame(
+            self.challenge_tab, text="Challenge details", padding=12
+        )
+        details_frame.pack(fill="both", expand=True, pady=(12, 0))
+
+        self.challenge_details = tk.Text(
+            details_frame, height=10, wrap="word",
+            font=("Segoe UI", 10), state="disabled",
+            relief="flat", background=self.root.cget("background")
+        )
+        self.challenge_details.pack(fill="both", expand=True)
 
     def competition_form(self, title, existing=None):
         """Open a form for adding or editing a competition."""
@@ -303,6 +318,32 @@ class CTFManager:
             self.competition_details.insert("1.0", details)
 
         self.competition_details.config(state="disabled")
+
+    def show_challenge_details(self, event=None):
+        """Display the selected challenge without opening the edit form."""
+        selected = self.challenge_list.curselection()
+        self.challenge_details.config(state="normal")
+        self.challenge_details.delete("1.0", tk.END)
+
+        if selected:
+            challenge = self.data["challenges"][selected[0]]
+            competition_name = "Unassigned"
+            for competition in self.data["competitions"]:
+                if competition.get("id") == challenge.get("competition_id"):
+                    competition_name = competition.get("name", "Unnamed competition")
+                    break
+
+            details = (
+                f"Name\n{challenge.get('name', '—')}\n\n"
+                f"Category\n{challenge.get('category', '—')}\n\n"
+                f"Points\n{challenge.get('points', 0)}\n\n"
+                f"Competition\n{competition_name}\n\n"
+                f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
+                f"Writeup / notes\n{challenge.get('writeup') or 'No notes added'}"
+            )
+            self.challenge_details.insert("1.0", details)
+
+        self.challenge_details.config(state="disabled")
 
     def add_challenge(self):
         self.challenge_form("Add Challenge")
@@ -504,6 +545,7 @@ class CTFManager:
             self.challenge_list.insert(tk.END, item)
 
         self.show_competition_details()
+        self.show_challenge_details()
 
 
 if __name__ == "__main__":
