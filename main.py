@@ -307,7 +307,7 @@ class CTFManager:
             font=("Segoe UI", 18, "bold")
         ).pack(anchor="w")
         ttk.Label(
-            outer, text="Version 4.2  |  Python desktop application"
+            outer, text="Version 4.7  |  Python desktop application"
         ).pack(anchor="w", pady=(3, 16))
 
         appearance = ttk.LabelFrame(outer, text="Appearance", padding=12)
@@ -2099,6 +2099,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             command=self.manage_collections
         ).pack(side="left", padx=8)
 
+        ttk.Button(
+            toolbar, text="Learning Paths",
+            command=self.manage_learning_paths
+        ).pack(side="left", padx=8)
+
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
 
@@ -2794,7 +2799,12 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
                 f"Archive status\n{'Archived' if challenge.get('archived', False) else 'Active'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
-                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"                f"Prerequisites\n{', '.join(
+                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"                f"Learning paths\n{', '.join(
+                    path.get('name', 'Unnamed path')
+                    for path in self.data.get('learning_paths', [])
+                    if challenge.get('id') in path.get('challenge_ids', [])
+                ) or 'None'}\n\n"
+                f"Prerequisites\n{', '.join(
                     next((item.get('name', 'Unnamed') for item in self.data.get('challenges', [])
                           if item.get('id') == dependency_id), 'Missing challenge')
                     for dependency_id in challenge.get('dependencies', [])
@@ -3910,6 +3920,221 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.show_competition_details()
         self.refresh_dashboard()
         self.refresh_sessions()
+
+    def manage_learning_paths(self):
+        """Create and maintain ordered challenge learning paths."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Challenge Learning Paths")
+        dialog.geometry("650x620")
+        dialog.minsize(560, 500)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame, text="Challenge Learning Paths",
+            font=("Segoe UI", 17, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Build an ordered study route by adding challenges and moving them into the order you want to follow.",
+            wraplength=590
+        ).pack(anchor="w", pady=(4, 12))
+
+        path_row = ttk.Frame(frame)
+        path_row.pack(fill="x", pady=(0, 10))
+        ttk.Label(path_row, text="Saved path").pack(side="left")
+        path_names = [
+            item.get("name", "Unnamed path")
+            for item in self.data.get("learning_paths", [])
+        ]
+        path_combo = ttk.Combobox(
+            path_row, values=path_names, state="readonly", width=28
+        )
+        path_combo.pack(side="left", padx=8)
+        name_entry = ttk.Entry(path_row)
+        name_entry.pack(side="left", fill="x", expand=True)
+
+        ttk.Label(frame, text="Challenges in learning order").pack(anchor="w")
+        list_frame = ttk.Frame(frame)
+        list_frame.pack(fill="both", expand=True, pady=(5, 10))
+        path_list = tk.Listbox(list_frame, height=13, exportselection=False)
+        path_list.pack(side="left", fill="both", expand=True)
+        scroll = ttk.Scrollbar(
+            list_frame, orient="vertical", command=path_list.yview
+        )
+        scroll.pack(side="right", fill="y")
+        path_list.configure(yscrollcommand=scroll.set)
+
+        challenge_lookup = {
+            item.get("id"): item for item in self.data.get("challenges", [])
+            if item.get("id")
+        }
+        ordered_ids = []
+
+        def refresh_path_list():
+            path_list.delete(0, tk.END)
+            for index, challenge_id in enumerate(ordered_ids, start=1):
+                item = challenge_lookup.get(challenge_id)
+                label = item.get("name", "Missing challenge") if item else "Missing challenge"
+                path_list.insert(tk.END, f"{index}. {label}")
+
+        def load_path(event=None):
+            selected_name = path_combo.get()
+            path = next(
+                (item for item in self.data.get("learning_paths", [])
+                 if item.get("name") == selected_name), None
+            )
+            ordered_ids.clear()
+            if path:
+                ordered_ids.extend(
+                    challenge_id for challenge_id in path.get("challenge_ids", [])
+                    if challenge_id in challenge_lookup
+                )
+                name_entry.delete(0, tk.END)
+                name_entry.insert(0, path.get("name", ""))
+            refresh_path_list()
+
+        path_combo.bind("<<ComboboxSelected>>", load_path)
+
+        challenge_options = [
+            f"{item.get('name', 'Unnamed')} — {item.get('category', 'Uncategorised')}"
+            for item in self.data.get("challenges", [])
+        ]
+        challenge_combo = ttk.Combobox(
+            frame, values=challenge_options, state="readonly"
+        )
+        challenge_combo.pack(fill="x", pady=(0, 6))
+
+        def add_challenge():
+            index = challenge_combo.current()
+            if index < 0:
+                return
+            challenge_id = self.data["challenges"][index].get("id")
+            if not challenge_id:
+                messagebox.showwarning(
+                    "Challenge unavailable",
+                    "This challenge has no internal ID. Edit and save it first.",
+                    parent=dialog
+                )
+                return
+            if challenge_id in ordered_ids:
+                messagebox.showinfo(
+                    "Already added", "That challenge is already in this path.",
+                    parent=dialog
+                )
+                return
+            ordered_ids.append(challenge_id)
+            refresh_path_list()
+            path_list.selection_set(tk.END)
+
+        controls = ttk.Frame(frame)
+        controls.pack(fill="x", pady=(0, 10))
+        ttk.Button(controls, text="Add Challenge", command=add_challenge).pack(side="left")
+
+        def move_selected(offset):
+            selection = path_list.curselection()
+            if not selection:
+                return
+            old_index = selection[0]
+            new_index = old_index + offset
+            if not 0 <= new_index < len(ordered_ids):
+                return
+            ordered_ids[old_index], ordered_ids[new_index] = (
+                ordered_ids[new_index], ordered_ids[old_index]
+            )
+            refresh_path_list()
+            path_list.selection_set(new_index)
+
+        ttk.Button(controls, text="Move Up", command=lambda: move_selected(-1)).pack(side="left", padx=6)
+        ttk.Button(controls, text="Move Down", command=lambda: move_selected(1)).pack(side="left")
+
+        def remove_selected():
+            selection = path_list.curselection()
+            if selection:
+                ordered_ids.pop(selection[0])
+                refresh_path_list()
+
+        ttk.Button(
+            controls, text="Remove Challenge", command=remove_selected
+        ).pack(side="left", padx=6)
+
+        def delete_path():
+            selected_name = path_combo.get()
+            paths = self.data.setdefault("learning_paths", [])
+            path = next((item for item in paths if item.get("name") == selected_name), None)
+            if not path:
+                return
+            if not messagebox.askyesno(
+                "Delete learning path",
+                f"Delete '{selected_name}'? The challenges themselves will remain.",
+                parent=dialog
+            ):
+                return
+            paths.remove(path)
+            path_combo.configure(values=[item.get("name", "") for item in paths])
+            path_combo.set("")
+            name_entry.delete(0, tk.END)
+            ordered_ids.clear()
+            refresh_path_list()
+            self.save_and_refresh()
+
+        def save_path():
+            name = name_entry.get().strip()
+            if not name:
+                messagebox.showwarning(
+                    "Path name required", "Enter a name for this learning path.",
+                    parent=dialog
+                )
+                return
+            paths = self.data.setdefault("learning_paths", [])
+            selected_name = path_combo.get()
+            existing_path = next(
+                (item for item in paths if item.get("name") == selected_name), None
+            )
+            duplicate = next(
+                (item for item in paths
+                 if item is not existing_path
+                 and item.get("name", "").casefold() == name.casefold()), None
+            )
+            if duplicate:
+                messagebox.showwarning(
+                    "Name already exists", "Choose a different path name.",
+                    parent=dialog
+                )
+                return
+            if existing_path:
+                existing_path["name"] = name
+                existing_path["challenge_ids"] = list(ordered_ids)
+            else:
+                paths.append({
+                    "id": uuid.uuid4().hex,
+                    "name": name,
+                    "challenge_ids": list(ordered_ids)
+                })
+            if self.save_and_refresh():
+                path_names_now = [item.get("name", "") for item in paths]
+                path_combo.configure(values=path_names_now)
+                path_combo.set(name)
+                messagebox.showinfo(
+                    "Learning path saved",
+                    f"Saved '{name}' with {len(ordered_ids)} challenges.",
+                    parent=dialog
+                )
+
+        footer = ttk.Frame(frame)
+        footer.pack(fill="x")
+        ttk.Button(
+            footer, text="Delete Selected Path", command=delete_path
+        ).pack(side="left")
+        ttk.Button(
+            footer, text="Save Learning Path", command=save_path
+        ).pack(side="right")
+
+        if path_names:
+            path_combo.current(0)
+            load_path()
 
     def manage_collections(self):
         """Create and remove reusable challenge collections."""
