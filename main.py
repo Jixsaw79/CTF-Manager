@@ -329,8 +329,35 @@ class CTFManager:
         search_entry.pack(side="left", fill="x", expand=True, padx=8)
         ttk.Button(
             search_frame, text="Clear",
-            command=lambda: self.challenge_search.set("")
+            command=self.clear_challenge_filters
         ).pack(side="left")
+
+        filter_frame = ttk.Frame(self.challenge_tab)
+        filter_frame.pack(fill="x", pady=(0, 8))
+
+        ttk.Label(filter_frame, text="Status:").pack(side="left")
+        self.challenge_status_filter = tk.StringVar(value="All")
+        status_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_status_filter,
+            values=["All", "Solved", "Unsolved"],
+            state="readonly", width=12
+        )
+        status_combo.pack(side="left", padx=(6, 16))
+        status_combo.bind(
+            "<<ComboboxSelected>>", self.filter_challenges
+        )
+
+        ttk.Label(filter_frame, text="Category:").pack(side="left")
+        self.challenge_category_filter = tk.StringVar(value="All categories")
+        self.category_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_category_filter,
+            values=["All categories"], state="readonly", width=20
+        )
+        self.category_combo.pack(side="left", padx=6)
+        self.category_combo.bind(
+            "<<ComboboxSelected>>", self.filter_challenges
+        )
+
         self.challenge_search.trace_add(
             "write", self.filter_challenges
         )
@@ -711,11 +738,30 @@ class CTFManager:
         self.show_competition_details()
         self.refresh_dashboard()
 
-    def filter_challenges(self, *args):
-        """Filter challenges by name, category, or competition."""
-        query = self.challenge_search.get().strip().lower()
-        self.visible_challenges = []
+    def clear_challenge_filters(self):
+        """Reset the search box and both challenge filters."""
+        self.challenge_search.set("")
+        self.challenge_status_filter.set("All")
+        self.challenge_category_filter.set("All categories")
+        self.filter_challenges()
 
+    def filter_challenges(self, *args):
+        """Filter challenges by text, completion status, and category."""
+        query = self.challenge_search.get().strip().lower()
+        status_filter = self.challenge_status_filter.get()
+        category_filter = self.challenge_category_filter.get()
+
+        categories = sorted({
+            challenge.get("category", "").strip() or "Uncategorised"
+            for challenge in self.data["challenges"]
+        }, key=str.lower)
+        category_options = ["All categories"] + categories
+        self.category_combo["values"] = category_options
+        if category_filter not in category_options:
+            self.challenge_category_filter.set("All categories")
+            category_filter = "All categories"
+
+        self.visible_challenges = []
         self.challenge_list.delete(0, tk.END)
         for challenge in self.data["challenges"]:
             competition_name = "Unassigned"
@@ -730,8 +776,21 @@ class CTFManager:
                 competition_name
             ]).lower()
 
+            is_solved = bool(challenge.get("flag", "").strip())
+
             if query and query not in searchable_text:
                 continue
+            if status_filter == "Solved" and not is_solved:
+                continue
+            if status_filter == "Unsolved" and is_solved:
+                continue
+
+            challenge_category = (
+                challenge.get("category", "").strip() or "Uncategorised"
+            )
+            if category_filter != "All categories":
+                if challenge_category.lower() != category_filter.lower():
+                    continue
 
             self.visible_challenges.append(challenge)
             item = (
