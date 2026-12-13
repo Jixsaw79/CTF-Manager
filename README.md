@@ -5,6 +5,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 ## Current features
 
 - Practice calendar with month navigation, highlighted practice days, current consecutive-day streak, and best-ever streak.
+- Per-challenge practice timer with start, pause, resume, and stop-and-save controls; timed sessions are added to practice history.
 
 - Study goals: set weekly practice-hour and daily practice-minute targets, with live progress bars calculated from logged sessions.
 
@@ -65,4 +66,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 3.1.
+Early development — Version 3.2.
