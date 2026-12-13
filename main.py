@@ -238,7 +238,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=6, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -440,7 +440,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=6, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
