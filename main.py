@@ -1718,6 +1718,11 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
+            toolbar, text="Flag Vault",
+            command=self.open_flag_vault
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Open Workspace",
             command=self.open_challenge_workspace
         ).pack(side="left", padx=8)
@@ -2249,6 +2254,139 @@ class CTFManager:
             self.competition_details.insert("1.0", details)
 
         self.competition_details.config(state="disabled")
+
+    def open_flag_vault(self):
+        """Open a searchable vault for captured flags; values stay hidden by default."""
+        captured = [
+            challenge for challenge in self.data.get("challenges", [])
+            if challenge.get("flag", "").strip()
+        ]
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Flag Vault")
+        dialog.geometry("850x520")
+        dialog.minsize(650, 380)
+        dialog.transient(self.root)
+
+        outer = ttk.Frame(dialog, padding=14)
+        outer.pack(fill="both", expand=True)
+        ttk.Label(
+            outer, text="Captured Flags",
+            font=("Segoe UI", 16, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            outer,
+            text="Flag values are hidden until you select a challenge and reveal them.",
+            foreground="#64748b"
+        ).pack(anchor="w", pady=(2, 10))
+
+        search_var = tk.StringVar()
+        search_row = ttk.Frame(outer)
+        search_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(search_row, text="Search:").pack(side="left")
+        search_entry = ttk.Entry(search_row, textvariable=search_var)
+        search_entry.pack(side="left", fill="x", expand=True, padx=(8, 0))
+
+        columns = ("challenge", "category", "competition", "points")
+        tree = ttk.Treeview(outer, columns=columns, show="headings", height=12)
+        for column, heading, width in [
+            ("challenge", "Challenge", 240),
+            ("category", "Category", 150),
+            ("competition", "Competition", 260),
+            ("points", "Points", 80)
+        ]:
+            tree.heading(column, text=heading)
+            tree.column(column, width=width, anchor="w")
+        tree.pack(fill="both", expand=True)
+
+        flag_frame = ttk.LabelFrame(outer, text="Selected flag", padding=10)
+        flag_frame.pack(fill="x", pady=(10, 0))
+        flag_var = tk.StringVar(value="Select a challenge to view its flag.")
+        flag_label = ttk.Label(
+            flag_frame, textvariable=flag_var, font=("Consolas", 10),
+            wraplength=760
+        )
+        flag_label.pack(anchor="w")
+        actions = ttk.Frame(flag_frame)
+        actions.pack(fill="x", pady=(8, 0))
+        revealed = {"value": False}
+        selected_challenge = {"value": None}
+
+        def refresh_rows(*args):
+            tree.delete(*tree.get_children())
+            query = search_var.get().strip().casefold()
+            for index, challenge in enumerate(captured):
+                competition_name = "Unassigned"
+                for competition in self.data.get("competitions", []):
+                    if competition.get("id") == challenge.get("competition_id"):
+                        competition_name = competition.get("name", "Unnamed competition")
+                        break
+                searchable = " ".join([
+                    challenge.get("name", ""),
+                    challenge.get("category", ""),
+                    competition_name,
+                    str(challenge.get("points", ""))
+                ]).casefold()
+                if query and query not in searchable:
+                    continue
+                tree.insert(
+                    "", "end", iid=str(index),
+                    values=(
+                        challenge.get("name", "Unnamed challenge"),
+                        challenge.get("category", "Uncategorised"),
+                        competition_name,
+                        challenge.get("points", 0)
+                    )
+                )
+            selected_challenge["value"] = None
+            revealed["value"] = False
+            flag_var.set("Select a challenge to view its flag.")
+
+        def select_flag(event=None):
+            selected = tree.selection()
+            if not selected:
+                return
+            challenge = captured[int(selected[0])]
+            selected_challenge["value"] = challenge
+            revealed["value"] = False
+            flag_var.set("••••••••••••••••  (hidden)")
+            reveal_button.config(text="Reveal Flag")
+
+        def toggle_reveal():
+            challenge = selected_challenge["value"]
+            if challenge is None:
+                messagebox.showinfo("Select a challenge", "Choose a captured flag first.", parent=dialog)
+                return
+            if revealed["value"]:
+                flag_var.set("••••••••••••••••  (hidden)")
+                revealed["value"] = False
+                reveal_button.config(text="Reveal Flag")
+            else:
+                flag_var.set(challenge.get("flag", ""))
+                revealed["value"] = True
+                reveal_button.config(text="Hide Flag")
+
+        def copy_flag():
+            challenge = selected_challenge["value"]
+            if challenge is None:
+                messagebox.showinfo("Select a challenge", "Choose a captured flag first.", parent=dialog)
+                return
+            dialog.clipboard_clear()
+            dialog.clipboard_append(challenge.get("flag", ""))
+            dialog.update()
+            messagebox.showinfo("Copied", "The selected flag was copied to the clipboard.", parent=dialog)
+
+        reveal_button = ttk.Button(actions, text="Reveal Flag", command=toggle_reveal)
+        reveal_button.pack(side="left")
+        ttk.Button(actions, text="Copy Flag", command=copy_flag).pack(side="left", padx=8)
+        ttk.Label(
+            actions, text=f"{len(captured)} captured flag(s)",
+            foreground="#64748b"
+        ).pack(side="right")
+
+        tree.bind("<<TreeviewSelect>>", select_flag)
+        search_var.trace_add("write", refresh_rows)
+        refresh_rows()
+        search_entry.focus_set()
 
     def show_challenge_details(self, event=None):
         """Display the selected challenge without opening the edit form."""
