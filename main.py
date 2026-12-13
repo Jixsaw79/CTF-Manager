@@ -815,6 +815,7 @@ class CTFManager:
                 f"Points\n{challenge.get('points', 0)}\n\n"
                 f"Difficulty\n{challenge.get('difficulty', 'Medium')}\n\n"
                 f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
+                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
                 f"Writeup / notes\n{challenge.get('writeup') or 'No notes added'}"
