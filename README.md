@@ -23,6 +23,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Filter challenges by solved/unsolved status and category, with a Clear button to reset all filters.
 - Sort challenges by name, points, difficulty, priority, or solved status.
 - Add multiple comma-separated tags to challenges; tags appear in details and lists, are searchable, and are included in CSV exports.
+- Track challenge progress as Not Started, In Progress, Stuck, or Solved; progress appears in the challenge form, list, details, search, filters, and CSV exports.
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
 - Save data locally in a JSON file.\n- Create portable JSON backups and restore data from a validated backup file.
 - Export competitions and challenges to separate Excel-friendly CSV files, including competition assignments, captured flags, and writeups.
@@ -51,4 +52,4 @@ The application creates `ctf_data.json` automatically when data is first saved.
 
 ## Project status
 
-Early development — Version 1.4.
+Early development — Version 1.7.
