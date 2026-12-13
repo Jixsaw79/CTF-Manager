@@ -14,13 +14,21 @@ DATA_FILE = Path("ctf_data.json")
 def load_data():
     """Load saved competitions and challenges."""
     if not DATA_FILE.exists():
-        return {"competitions": [], "challenges": []}
+        return {"competitions": [], "challenges": [], "categories": []}
 
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
             data = json.load(file)
         data.setdefault("competitions", [])
         data.setdefault("challenges", [])
+        data.setdefault("categories", [])
+        # Rebuild category names from saved challenges as a migration safeguard.
+        for challenge in data["challenges"]:
+            category = challenge.get("category", "").strip()
+            if category and category.casefold() not in {
+                item.casefold() for item in data["categories"]
+            }:
+                data["categories"].append(category)
         # Give older competitions an ID so challenges can link to them safely.
         for competition in data["competitions"]:
             competition.setdefault("id", uuid.uuid4().hex)
@@ -520,6 +528,139 @@ class CTFManager:
                 font=("Segoe UI", 8, "bold")
             )
 
+    def manage_categories(self):
+        """Add, rename, or remove saved challenge categories."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Manage Categories")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.geometry("420x460")
+        dialog.minsize(360, 380)
+
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(
+            frame, text="Your challenge categories",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", pady=(0, 8))
+
+        category_list = tk.Listbox(frame, height=12, exportselection=False)
+        category_list.pack(fill="both", expand=True)
+
+        name_var = tk.StringVar()
+        name_entry = ttk.Entry(frame, textvariable=name_var)
+        name_entry.pack(fill="x", pady=8)
+
+        def refresh_category_list(select_name=None):
+            category_list.delete(0, tk.END)
+            categories = sorted(
+                self.data.setdefault("categories", []), key=str.casefold
+            )
+            for category in categories:
+                category_list.insert(tk.END, category)
+                if select_name and category.casefold() == select_name.casefold():
+                    category_list.selection_set(tk.END)
+                    category_list.see(tk.END)
+
+        def add_category():
+            name = name_var.get().strip()
+            if not name:
+                messagebox.showwarning(
+                    "Category required", "Enter a category name.", parent=dialog
+                )
+                return
+            categories = self.data.setdefault("categories", [])
+            if name.casefold() in {item.casefold() for item in categories}:
+                messagebox.showinfo(
+                    "Already exists", "That category is already in your list.",
+                    parent=dialog
+                )
+                return
+            categories.append(name)
+            if self.save_and_refresh():
+                refresh_category_list(name)
+                name_var.set("")
+                self.status.config(text=f"Added category: {name}")
+
+        def rename_category():
+            selected = category_list.curselection()
+            new_name = name_var.get().strip()
+            if not selected:
+                messagebox.showinfo(
+                    "Select a category", "Choose a category to rename.", parent=dialog
+                )
+                return
+            if not new_name:
+                messagebox.showwarning(
+                    "Category required", "Enter the new category name.", parent=dialog
+                )
+                return
+            old_name = category_list.get(selected[0])
+            categories = self.data["categories"]
+            if new_name.casefold() != old_name.casefold() and new_name.casefold() in {
+                item.casefold() for item in categories
+            }:
+                messagebox.showinfo(
+                    "Already exists", "A category with that name already exists.",
+                    parent=dialog
+                )
+                return
+
+            categories[categories.index(old_name)] = new_name
+            for challenge in self.data["challenges"]:
+                if challenge.get("category", "").strip().casefold() == old_name.casefold():
+                    challenge["category"] = new_name
+
+            if self.save_and_refresh():
+                refresh_category_list(new_name)
+                name_var.set("")
+                self.status.config(text=f"Renamed category: {old_name} → {new_name}")
+
+        def delete_category():
+            selected = category_list.curselection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select a category", "Choose a category to delete.", parent=dialog
+                )
+                return
+            name = category_list.get(selected[0])
+            if not messagebox.askyesno(
+                "Delete category",
+                f"Delete '{name}'? Challenges using it will become 'Uncategorised'.",
+                parent=dialog
+            ):
+                return
+
+            self.data["categories"] = [
+                item for item in self.data["categories"]
+                if item.casefold() != name.casefold()
+            ]
+            for challenge in self.data["challenges"]:
+                if challenge.get("category", "").strip().casefold() == name.casefold():
+                    challenge["category"] = "Uncategorised"
+
+            if self.save_and_refresh():
+                refresh_category_list()
+                name_var.set("")
+                self.status.config(text=f"Deleted category: {name}")
+
+        def select_category(event=None):
+            selected = category_list.curselection()
+            if selected:
+                name_var.set(category_list.get(selected[0]))
+
+        category_list.bind("<<ListboxSelect>>", select_category)
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(4, 0))
+        ttk.Button(buttons, text="Add", command=add_category).pack(side="left")
+        ttk.Button(buttons, text="Rename", command=rename_category).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Delete", command=delete_category).pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+
+        refresh_category_list()
+
     def import_challenges_csv(self):
         """Import multiple challenges from a CSV file without replacing existing data."""
         file_path = filedialog.askopenfilename(
@@ -616,6 +757,10 @@ class CTFManager:
                         tag.strip() for tag in normalized.get("tags", "").split(",")
                         if tag.strip()
                     ))
+                    saved_categories = self.data.setdefault("categories", [])
+                    if category.casefold() not in {item.casefold() for item in saved_categories}:
+                        saved_categories.append(category)
+
                     imported.append({
                         "id": uuid.uuid4().hex,
                         "attachments": [],
@@ -802,6 +947,13 @@ class CTFManager:
 
         restored_data.setdefault("competitions", [])
         restored_data.setdefault("challenges", [])
+        restored_data.setdefault("categories", [])
+        for challenge in restored_data["challenges"]:
+            category = challenge.get("category", "").strip()
+            if category and category.casefold() not in {
+                item.casefold() for item in restored_data["categories"]
+            }:
+                restored_data["categories"].append(category)
         if (
             not isinstance(restored_data["competitions"], list)
             or not isinstance(restored_data["challenges"], list)
@@ -933,6 +1085,11 @@ class CTFManager:
             toolbar, text="Import CSV",
             command=self.import_challenges_csv
         ).pack(side="left", padx=8)
+
+        ttk.Button(
+            toolbar, text="Manage Categories",
+            command=self.manage_categories
+        ).pack(side="left")
 
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
@@ -1379,7 +1536,10 @@ class CTFManager:
         ttk.Label(frame, text="Category").grid(
             row=1, column=0, sticky="w", pady=6
         )
-        category_entry = ttk.Entry(frame, width=35)
+        category_entry = ttk.Combobox(
+            frame, width=32,
+            values=sorted(self.data.get("categories", []), key=str.lower)
+        )
         category_entry.grid(row=1, column=1, pady=6)
 
         ttk.Label(frame, text="Points").grid(
@@ -1622,6 +1782,10 @@ class CTFManager:
             if selected_competition > 0:
                 competition_id = self.data["competitions"][selected_competition - 1]["id"]
 
+            saved_categories = self.data.setdefault("categories", [])
+            if category.casefold() not in {item.casefold() for item in saved_categories}:
+                saved_categories.append(category)
+
             challenge = {
                 "id": existing.get("id", new_challenge_id) if existing else new_challenge_id,
                 "attachments": attachment_paths.copy(),
@@ -1720,6 +1884,8 @@ class CTFManager:
         sort_option = self.challenge_sort.get()
 
         categories = sorted({
+            item.strip() for item in self.data.get("categories", []) if item.strip()
+        } | {
             challenge.get("category", "").strip() or "Uncategorised"
             for challenge in self.data["challenges"]
         }, key=str.lower)
