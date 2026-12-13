@@ -292,17 +292,33 @@ class CTFManager:
         )
         self.rank_history.pack(fill="x", pady=(8, 0))
 
-        category_frame = ttk.LabelFrame(
-            self.dashboard_tab, text="Challenges by category", padding=12
+        analytics_frame = ttk.LabelFrame(
+            self.dashboard_tab, text="Challenge analytics", padding=10
         )
-        category_frame.pack(fill="both", expand=True, pady=(18, 0))
+        analytics_frame.pack(fill="both", expand=True, pady=(18, 0))
 
-        self.category_stats = tk.Text(
-            category_frame, height=12, wrap="word",
-            font=("Segoe UI", 10), state="disabled",
-            relief="flat", background=self.root.cget("background")
-        )
-        self.category_stats.pack(fill="both", expand=True)
+        self.analytics_canvases = {}
+        chart_types = [
+            ("category", "Challenges by category"),
+            ("progress", "Progress distribution"),
+            ("difficulty", "Difficulty distribution")
+        ]
+        for column, (key, title) in enumerate(chart_types):
+            chart_frame = ttk.LabelFrame(analytics_frame, text=title, padding=6)
+            chart_frame.grid(row=0, column=column, sticky="nsew", padx=5, pady=5)
+            analytics_frame.columnconfigure(column, weight=1)
+            canvas = tk.Canvas(
+                chart_frame, height=230, highlightthickness=0,
+                background=self.root.cget("background")
+            )
+            canvas.pack(fill="both", expand=True)
+            canvas.bind(
+                "<Configure>",
+                lambda event, chart_key=key: self.draw_analytics_chart(chart_key)
+            )
+            self.analytics_canvases[key] = canvas
+
+        self.analytics_data = {"category": {}, "progress": {}, "difficulty": {}}
 
     def refresh_dashboard(self):
         """Recalculate and display statistics from saved records."""
@@ -365,31 +381,80 @@ class CTFManager:
         self.rank_history.config(state="disabled")
 
         categories = {}
+        progress_counts = {}
+        difficulty_counts = {}
         for challenge in challenges:
             category = challenge.get("category", "").strip() or "Uncategorised"
-            if category not in categories:
-                categories[category] = {"total": 0, "captured": 0}
-            categories[category]["total"] += 1
-            if challenge.get("flag", "").strip():
-                categories[category]["captured"] += 1
+            categories[category] = categories.get(category, 0) + 1
 
-        self.category_stats.config(state="normal")
-        self.category_stats.delete("1.0", tk.END)
+            progress = challenge.get("progress")
+            if not progress:
+                progress = "Solved" if challenge.get("flag", "").strip() else "Not Started"
+            progress_counts[progress] = progress_counts.get(progress, 0) + 1
 
-        if categories:
-            for category in sorted(categories, key=str.lower):
-                stats = categories[category]
-                self.category_stats.insert(
-                    tk.END,
-                    f"{category}: {stats['captured']} solved / "
-                    f"{stats['total']} total challenges\n"
-                )
-        else:
-            self.category_stats.insert(
-                "1.0", "No challenges added yet."
+            difficulty = challenge.get("difficulty", "Medium") or "Medium"
+            difficulty_counts[difficulty] = difficulty_counts.get(difficulty, 0) + 1
+
+        self.analytics_data = {
+            "category": categories,
+            "progress": progress_counts,
+            "difficulty": difficulty_counts
+        }
+        for chart_key in self.analytics_canvases:
+            self.draw_analytics_chart(chart_key)
+
+    def draw_analytics_chart(self, chart_key):
+        """Draw a compact horizontal bar chart on a Tkinter Canvas."""
+        canvas = self.analytics_canvases[chart_key]
+        canvas.delete("all")
+        values = self.analytics_data.get(chart_key, {})
+        if not values:
+            canvas.create_text(
+                12, 35, anchor="w", text="No challenge data yet.",
+                font=("Segoe UI", 9)
             )
+            return
 
-        self.category_stats.config(state="disabled")
+        if chart_key == "category":
+            items = sorted(values.items(), key=lambda item: (-item[1], item[0].lower()))[:8]
+        elif chart_key == "progress":
+            order = ["Not Started", "In Progress", "Stuck", "Solved"]
+            items = [(name, values[name]) for name in order if name in values]
+            items += [(name, count) for name, count in values.items() if name not in order]
+        else:
+            order = ["Easy", "Medium", "Hard", "Insane"]
+            items = [(name, values[name]) for name in order if name in values]
+            items += [(name, count) for name, count in values.items() if name not in order]
+
+        width = max(canvas.winfo_width(), 180)
+        row_height = 27
+        label_width = min(105, max(70, width // 3))
+        bar_left = label_width + 8
+        bar_right = width - 28
+        bar_width = max(20, bar_right - bar_left)
+        maximum = max(count for _, count in items)
+
+        for index, (name, count) in enumerate(items):
+            y = 15 + index * row_height
+            display_name = name if len(name) <= 15 else name[:13] + "…"
+            canvas.create_text(
+                3, y + 7, anchor="w", text=display_name,
+                font=("Segoe UI", 8)
+            )
+            filled = (count / maximum) * bar_width if maximum else 0
+            canvas.create_rectangle(
+                bar_left, y, bar_left + bar_width, y + 14,
+                fill="#e5e7eb", outline=""
+            )
+            if filled > 0:
+                canvas.create_rectangle(
+                    bar_left, y, bar_left + filled, y + 14,
+                    fill="#3b82f6", outline=""
+                )
+            canvas.create_text(
+                width - 4, y + 7, anchor="e", text=str(count),
+                font=("Segoe UI", 8, "bold")
+            )
 
     def export_csv(self):
         """Export competitions and challenges as Excel-friendly CSV files."""
