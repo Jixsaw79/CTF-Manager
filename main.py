@@ -180,6 +180,8 @@ class CTFManager:
         self.data["settings"].setdefault("theme", "Light")
         self.configure_styles()
         self.create_interface()
+        # Re-apply classic-widget colors and table tags after all widgets exist.
+        self.configure_styles()
         self.refresh_lists()
 
     def configure_styles(self):
