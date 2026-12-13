@@ -1,22 +1,22 @@
 import json
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, ttk
 
 DATA_FILE = Path("ctf_data.json")
 
 
 def load_data():
-    """Load saved competitions and challenges from the JSON file."""
+    """Load saved competitions and challenges."""
     if not DATA_FILE.exists():
         return {"competitions": [], "challenges": []}
 
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
             data = json.load(file)
-            data.setdefault("competitions", [])
-            data.setdefault("challenges", [])
-            return data
+        data.setdefault("competitions", [])
+        data.setdefault("challenges", [])
+        return data
     except (json.JSONDecodeError, OSError):
         messagebox.showwarning(
             "Data warning",
@@ -26,7 +26,7 @@ def load_data():
 
 
 def save_data(data):
-    """Save the current data to the JSON file."""
+    """Save all application data to JSON."""
     with DATA_FILE.open("w", encoding="utf-8") as file:
         json.dump(data, file, indent=4)
 
@@ -35,45 +35,47 @@ class CTFManager:
     def __init__(self, root):
         self.root = root
         self.root.title("CTF Manager")
-        self.root.geometry("900x600")
-        self.root.minsize(700, 450)
+        self.root.geometry("1000x650")
+        self.root.minsize(780, 500)
 
         self.data = load_data()
         self.create_interface()
         self.refresh_lists()
 
     def create_interface(self):
-        title = ttk.Label(
-            self.root,
-            text="CTF MANAGER",
-            font=("Segoe UI", 22, "bold")
-        )
-        title.pack(pady=(20, 5))
+        header = ttk.Frame(self.root, padding=(20, 18))
+        header.pack(fill="x")
 
-        subtitle = ttk.Label(
-            self.root,
-            text="Your personal Capture The Flag workspace"
-        )
-        subtitle.pack(pady=(0, 20))
+        ttk.Label(
+            header, text="CTF MANAGER",
+            font=("Segoe UI", 23, "bold")
+        ).pack(anchor="w")
+
+        ttk.Label(
+            header,
+            text="Your personal Capture The Flag workspace",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w", pady=(3, 0))
 
         notebook = ttk.Notebook(self.root)
-        notebook.pack(fill="both", expand=True, padx=20, pady=10)
+        notebook.pack(fill="both", expand=True, padx=20, pady=(0, 12))
 
         self.competition_tab = ttk.Frame(notebook, padding=15)
         self.challenge_tab = ttk.Frame(notebook, padding=15)
-
         notebook.add(self.competition_tab, text="Competitions")
         notebook.add(self.challenge_tab, text="Challenges")
 
         self.create_competition_tab()
         self.create_challenge_tab()
 
-        self.status = ttk.Label(self.root, text="Ready", anchor="w")
-        self.status.pack(fill="x", padx=20, pady=(0, 10))
+        self.status = ttk.Label(
+            self.root, text="Ready", anchor="w", padding=(20, 8)
+        )
+        self.status.pack(fill="x")
 
     def create_competition_tab(self):
         toolbar = ttk.Frame(self.competition_tab)
-        toolbar.pack(fill="x", pady=(0, 10))
+        toolbar.pack(fill="x", pady=(0, 12))
 
         ttk.Button(
             toolbar, text="Add Competition",
@@ -81,20 +83,59 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
-            toolbar, text="Delete Selected",
-            command=self.delete_competition
+            toolbar, text="Edit Selected",
+            command=self.edit_competition
         ).pack(side="left", padx=8)
 
+        ttk.Button(
+            toolbar, text="Delete Selected",
+            command=self.delete_competition
+        ).pack(side="left")
+
+        content = ttk.Frame(self.competition_tab)
+        content.pack(fill="both", expand=True)
+
+        left = ttk.Frame(content)
+        left.pack(side="left", fill="both", expand=True, padx=(0, 12))
+
+        ttk.Label(
+            left, text="Competition list",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", pady=(0, 6))
+
+        list_frame = ttk.Frame(left)
+        list_frame.pack(fill="both", expand=True)
+
         self.competition_list = tk.Listbox(
-            self.competition_tab,
-            font=("Segoe UI", 11),
-            height=15
+            list_frame, font=("Segoe UI", 11),
+            activestyle="dotbox", exportselection=False
         )
-        self.competition_list.pack(fill="both", expand=True)
+        self.competition_list.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical",
+            command=self.competition_list.yview
+        )
+        scrollbar.pack(side="right", fill="y")
+        self.competition_list.config(yscrollcommand=scrollbar.set)
+        self.competition_list.bind(
+            "<<ListboxSelect>>", self.show_competition_details
+        )
+
+        right = ttk.LabelFrame(
+            content, text="Competition details", padding=12
+        )
+        right.pack(side="right", fill="both", expand=True)
+
+        self.competition_details = tk.Text(
+            right, height=12, wrap="word",
+            font=("Segoe UI", 10), state="disabled",
+            relief="flat", background=self.root.cget("background")
+        )
+        self.competition_details.pack(fill="both", expand=True)
 
     def create_challenge_tab(self):
         toolbar = ttk.Frame(self.challenge_tab)
-        toolbar.pack(fill="x", pady=(0, 10))
+        toolbar.pack(fill="x", pady=(0, 12))
 
         ttk.Button(
             toolbar, text="Add Challenge",
@@ -106,100 +147,269 @@ class CTFManager:
             command=self.delete_challenge
         ).pack(side="left", padx=8)
 
+        list_frame = ttk.Frame(self.challenge_tab)
+        list_frame.pack(fill="both", expand=True)
+
         self.challenge_list = tk.Listbox(
-            self.challenge_tab,
-            font=("Segoe UI", 11),
-            height=15
+            list_frame, font=("Segoe UI", 11),
+            activestyle="dotbox", exportselection=False
         )
-        self.challenge_list.pack(fill="both", expand=True)
+        self.challenge_list.pack(side="left", fill="both", expand=True)
+
+        scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical",
+            command=self.challenge_list.yview
+        )
+        scrollbar.pack(side="right", fill="y")
+        self.challenge_list.config(yscrollcommand=scrollbar.set)
+
+    def competition_form(self, title, existing=None):
+        """Open a form for adding or editing a competition."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title(title)
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+
+        fields = [
+            ("Competition name", "name"),
+            ("Platform / website", "platform"),
+            ("Date (e.g. 12 Dec 2026)", "date"),
+        ]
+        entries = {}
+
+        for row, (label, key) in enumerate(fields):
+            ttk.Label(frame, text=label).grid(
+                row=row, column=0, sticky="w", pady=6
+            )
+            entry = ttk.Entry(frame, width=38)
+            entry.grid(row=row, column=1, sticky="ew", pady=6)
+            if existing:
+                entry.insert(0, existing.get(key, ""))
+            entries[key] = entry
+
+        ttk.Label(frame, text="Description").grid(
+            row=3, column=0, sticky="nw", pady=6
+        )
+        description = tk.Text(frame, width=30, height=5, wrap="word")
+        description.grid(row=3, column=1, sticky="ew", pady=6)
+        if existing:
+            description.insert("1.0", existing.get("description", ""))
+
+        def save_competition():
+            name = entries["name"].get().strip()
+            if not name:
+                messagebox.showwarning(
+                    "Missing name",
+                    "Please enter a competition name.",
+                    parent=dialog
+                )
+                return
+
+            competition = {
+                "name": name,
+                "platform": entries["platform"].get().strip(),
+                "date": entries["date"].get().strip(),
+                "description": description.get("1.0", "end").strip()
+            }
+
+            if existing is None:
+                self.data["competitions"].append(competition)
+                action = "Added"
+            else:
+                existing.update(competition)
+                action = "Updated"
+
+            if self.save_and_refresh():
+                self.status.config(text=f"{action} competition: {name}")
+                dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
+        ttk.Button(
+            buttons, text="Cancel", command=dialog.destroy
+        ).pack(side="right", padx=(8, 0))
+        ttk.Button(
+            buttons, text="Save", command=save_competition
+        ).pack(side="right")
+
+        entries["name"].focus_set()
 
     def add_competition(self):
-        name = simpledialog.askstring(
-            "New Competition", "Competition name:", parent=self.root
-        )
-        if not name or not name.strip():
+        self.competition_form("Add Competition")
+
+    def edit_competition(self):
+        selected = self.competition_list.curselection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a competition", "Choose a competition to edit."
+            )
             return
 
-        self.data["competitions"].append({"name": name.strip()})
-        self.save_and_refresh()
-        self.status.config(text=f"Added competition: {name.strip()}")
+        competition = self.data["competitions"][selected[0]]
+        self.competition_form("Edit Competition", competition)
 
     def delete_competition(self):
         selected = self.competition_list.curselection()
         if not selected:
-            messagebox.showinfo("Select a competition", "Choose an item first.")
+            messagebox.showinfo(
+                "Select a competition", "Choose a competition first."
+            )
             return
 
         index = selected[0]
         name = self.data["competitions"][index]["name"]
+        confirm = messagebox.askyesno(
+            "Confirm deletion",
+            f"Delete the competition '{name}'?"
+        )
+        if not confirm:
+            return
+
         del self.data["competitions"][index]
-        self.save_and_refresh()
-        self.status.config(text=f"Deleted competition: {name}")
+        if self.save_and_refresh():
+            self.status.config(text=f"Deleted competition: {name}")
+
+    def show_competition_details(self, event=None):
+        selected = self.competition_list.curselection()
+        self.competition_details.config(state="normal")
+        self.competition_details.delete("1.0", tk.END)
+
+        if selected:
+            competition = self.data["competitions"][selected[0]]
+            details = (
+                f"Name\n{competition.get('name', '—')}\n\n"
+                f"Platform / website\n{competition.get('platform') or '—'}\n\n"
+                f"Date\n{competition.get('date') or '—'}\n\n"
+                f"Description\n{competition.get('description') or '—'}"
+            )
+            self.competition_details.insert("1.0", details)
+
+        self.competition_details.config(state="disabled")
 
     def add_challenge(self):
-        name = simpledialog.askstring(
-            "New Challenge", "Challenge name:", parent=self.root
-        )
-        if not name or not name.strip():
-            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Add Challenge")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
 
-        category = simpledialog.askstring(
-            "Challenge Category",
-            "Category (e.g. Web, Crypto, Forensics):",
-            parent=self.root
-        )
-        if not category or not category.strip():
-            return
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
 
-        points = simpledialog.askinteger(
-            "Challenge Points",
-            "Points:",
-            parent=self.root,
-            minvalue=0
+        ttk.Label(frame, text="Challenge name").grid(
+            row=0, column=0, sticky="w", pady=6
         )
-        if points is None:
-            return
+        name_entry = ttk.Entry(frame, width=35)
+        name_entry.grid(row=0, column=1, pady=6)
 
-        self.data["challenges"].append({
-            "name": name.strip(),
-            "category": category.strip(),
-            "points": points
-        })
-        self.save_and_refresh()
-        self.status.config(text=f"Added challenge: {name.strip()}")
+        ttk.Label(frame, text="Category").grid(
+            row=1, column=0, sticky="w", pady=6
+        )
+        category_entry = ttk.Entry(frame, width=35)
+        category_entry.grid(row=1, column=1, pady=6)
+
+        ttk.Label(frame, text="Points").grid(
+            row=2, column=0, sticky="w", pady=6
+        )
+        points_entry = ttk.Entry(frame, width=35)
+        points_entry.grid(row=2, column=1, pady=6)
+
+        def save_challenge():
+            name = name_entry.get().strip()
+            category = category_entry.get().strip()
+            points_text = points_entry.get().strip()
+
+            if not name or not category or not points_text:
+                messagebox.showwarning(
+                    "Missing information",
+                    "Please fill in all three fields.",
+                    parent=dialog
+                )
+                return
+
+            try:
+                points = int(points_text)
+                if points < 0:
+                    raise ValueError
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid points",
+                    "Points must be a whole number equal to or greater than zero.",
+                    parent=dialog
+                )
+                return
+
+            self.data["challenges"].append({
+                "name": name,
+                "category": category,
+                "points": points
+            })
+            if self.save_and_refresh():
+                self.status.config(text=f"Added challenge: {name}")
+                dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=3, column=1, sticky="e", pady=(12, 0))
+        ttk.Button(
+            buttons, text="Cancel", command=dialog.destroy
+        ).pack(side="right", padx=(8, 0))
+        ttk.Button(
+            buttons, text="Save", command=save_challenge
+        ).pack(side="right")
+
+        name_entry.focus_set()
 
     def delete_challenge(self):
         selected = self.challenge_list.curselection()
         if not selected:
-            messagebox.showinfo("Select a challenge", "Choose an item first.")
+            messagebox.showinfo(
+                "Select a challenge", "Choose a challenge first."
+            )
             return
 
         index = selected[0]
         name = self.data["challenges"][index]["name"]
+        if not messagebox.askyesno(
+            "Confirm deletion", f"Delete the challenge '{name}'?"
+        ):
+            return
+
         del self.data["challenges"][index]
-        self.save_and_refresh()
-        self.status.config(text=f"Deleted challenge: {name}")
+        if self.save_and_refresh():
+            self.status.config(text=f"Deleted challenge: {name}")
 
     def save_and_refresh(self):
         try:
             save_data(self.data)
             self.refresh_lists()
+            return True
         except OSError as error:
-            messagebox.showerror("Save error", f"Could not save data:\n{error}")
+            messagebox.showerror(
+                "Save error", f"Could not save data:\n{error}"
+            )
+            return False
 
     def refresh_lists(self):
         self.competition_list.delete(0, tk.END)
         for competition in self.data["competitions"]:
-            self.competition_list.insert(tk.END, competition["name"])
+            self.competition_list.insert(
+                tk.END, competition.get("name", "Unnamed competition")
+            )
 
         self.challenge_list.delete(0, tk.END)
         for challenge in self.data["challenges"]:
             item = (
-                f'{challenge["name"]}  |  '
-                f'{challenge["category"]}  |  '
-                f'{challenge["points"]} points'
+                f"{challenge.get('name', 'Unnamed')}  |  "
+                f"{challenge.get('category', 'Uncategorised')}  |  "
+                f"{challenge.get('points', 0)} points"
             )
             self.challenge_list.insert(tk.END, item)
+
+        self.show_competition_details()
 
 
 if __name__ == "__main__":
