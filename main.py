@@ -4002,6 +4002,10 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
 
         collection_names = sorted({
             name.strip()
+            for name in self.data.get("collections", [])
+            if name.strip()
+        } | {
+            name.strip()
             for challenge in self.data["challenges"]
             for name in challenge.get("collections", [])
             if name.strip()
