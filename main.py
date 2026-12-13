@@ -118,6 +118,38 @@ class CTFManager:
             value.pack()
             self.stat_values[key] = value
 
+        performance_frame = ttk.LabelFrame(
+            self.dashboard_tab, text="Competition performance", padding=12
+        )
+        performance_frame.pack(fill="x", pady=(14, 0))
+
+        performance_cards = ttk.Frame(performance_frame)
+        performance_cards.pack(fill="x")
+
+        self.performance_values = {}
+        performance_stats = [
+            ("Completed", "completed"),
+            ("Best rank", "best_rank"),
+            ("Average rank", "average_rank")
+        ]
+        for column, (label, key) in enumerate(performance_stats):
+            card = ttk.Frame(performance_cards, padding=8)
+            card.grid(row=0, column=column, sticky="nsew", padx=5)
+            performance_cards.columnconfigure(column, weight=1)
+            ttk.Label(card, text=label).pack()
+            value = ttk.Label(
+                card, text="—", font=("Segoe UI", 16, "bold")
+            )
+            value.pack()
+            self.performance_values[key] = value
+
+        self.rank_history = tk.Text(
+            performance_frame, height=5, wrap="word",
+            font=("Segoe UI", 9), state="disabled",
+            relief="flat", background=self.root.cget("background")
+        )
+        self.rank_history.pack(fill="x", pady=(8, 0))
+
         category_frame = ttk.LabelFrame(
             self.dashboard_tab, text="Challenges by category", padding=12
         )
@@ -146,6 +178,49 @@ class CTFManager:
         self.stat_values["challenges"].config(text=str(len(challenges)))
         self.stat_values["captured"].config(text=str(len(captured)))
         self.stat_values["points"].config(text=str(points_earned))
+
+        completed = [
+            competition for competition in self.data["competitions"]
+            if competition.get("status") == "Completed"
+        ]
+        ranked_competitions = []
+        for competition in self.data["competitions"]:
+            rank = competition.get("final_rank")
+            if rank not in ("", None):
+                try:
+                    ranked_competitions.append((competition, int(rank)))
+                except (TypeError, ValueError):
+                    continue
+
+        best_rank = min((rank for _, rank in ranked_competitions), default=None)
+        average_rank = (
+            sum(rank for _, rank in ranked_competitions) / len(ranked_competitions)
+            if ranked_competitions else None
+        )
+        self.performance_values["completed"].config(text=str(len(completed)))
+        self.performance_values["best_rank"].config(
+            text=str(best_rank) if best_rank is not None else "—"
+        )
+        self.performance_values["average_rank"].config(
+            text=f"{average_rank:.1f}" if average_rank is not None else "—"
+        )
+
+        self.rank_history.config(state="normal")
+        self.rank_history.delete("1.0", tk.END)
+        if ranked_competitions:
+            for competition, rank in ranked_competitions:
+                total_teams = competition.get("total_teams")
+                team_text = f" / {total_teams} teams" if total_teams not in ("", None) else ""
+                self.rank_history.insert(
+                    tk.END,
+                    f"{competition.get('name', 'Unnamed competition')}: "
+                    f"Rank {rank}{team_text}\\n"
+                )
+        else:
+            self.rank_history.insert(
+                "1.0", "No competition rankings recorded yet."
+            )
+        self.rank_history.config(state="disabled")
 
         categories = {}
         for challenge in challenges:
