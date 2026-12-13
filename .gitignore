@@ -5,3 +5,6 @@ venv/
 .idea/
 .vscode/
 ctf_data.json
+
+# User-added challenge evidence files
+attachments/
