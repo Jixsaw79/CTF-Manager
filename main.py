@@ -295,7 +295,7 @@ class CTFManager:
         """Show application information and common data-management actions."""
         dialog = tk.Toplevel(self.root)
         dialog.title("CTF Manager Settings")
-        dialog.geometry("620x470")
+        dialog.geometry("620x570")
         dialog.minsize(540, 420)
         dialog.transient(self.root)
 
@@ -335,7 +335,7 @@ class CTFManager:
             except OSError as error:
                 self.data["settings"]["theme"] = old_theme
                 messagebox.showerror(
-                    "Theme error", f"Could not save your theme preference:\\n{error}",
+                    "Theme error", f"Could not save your theme preference:\n{error}",
                     parent=dialog
                 )
                 theme_var.set(old_theme)
@@ -363,7 +363,7 @@ class CTFManager:
         ).pack(anchor="w", pady=(3, 9))
         ttk.Label(
             storage,
-            text="Your data file: ctf_data.json\\nAutomatic backups: backups/\\nChallenge files: attachments/",
+            text="Your data file: ctf_data.json\nAutomatic backups: backups/\nChallenge files: attachments/",
             justify="left"
         ).pack(anchor="w")
         ttk.Button(
