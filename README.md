@@ -17,7 +17,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Add, edit, and delete challenges with a category, point value, difficulty, and priority.
 - Set challenge difficulty to Easy, Medium, Hard, or Insane and priority to Low, Normal, or High.
 - Assign each challenge to a CTF competition or leave it unassigned.
-- Store captured flags and writeups/solution notes for each challenge.
+- Store captured flags and writeups/solution notes for each challenge, with a resizable editor, writeup template, dedicated read-only viewer, and copy button.
 - Show whether a flag has been captured in the challenge list.
 - View a selected challenge's full details, captured flag, and writeup without opening the edit form.
 - Search challenges instantly by challenge name, category, competition name, difficulty, priority, progress, or tags.
@@ -56,4 +56,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 2.3.
+Early development — Version 2.4.
