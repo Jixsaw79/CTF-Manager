@@ -4,7 +4,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 
 ## Current features
 
-**Current version: 4.5**
+**Current version: 4.6**
 
 - Practice calendar with month navigation, highlighted practice days, current consecutive-day streak, and best-ever streak.
 - Per-challenge practice timer with start, pause, resume, and stop-and-save controls; timed sessions are added to practice history.
@@ -13,7 +13,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
 - Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 - Flag Vault for searching captured flags by challenge, category, or competition; flag values are hidden by default and can be revealed or copied from the vault.
-- Custom challenge collections: create named groups, assign multiple collections to a challenge, filter the challenge list by collection, and delete a collection without deleting its challenges.\n- Challenge archive and restore: hide older challenges from the active list without deleting their flags, writeups, attachments, favorites, or practice history; switch between Active, Archived, and All views.
+- Challenge prerequisites: select one or more challenges that should be completed first; prerequisite links appear in challenge details and circular dependencies are blocked.\n- Custom challenge collections: create named groups, assign multiple collections to a challenge, filter the challenge list by collection, and delete a collection without deleting its challenges.
+- Challenge archive and restore: hide older challenges from the active list without deleting their flags, writeups, attachments, favorites, or practice history; switch between Active, Archived, and All views.
 - Challenge favorites with a one-click toggle, a dedicated Favorites filter, and a star indicator in the challenge table; existing challenge records default to not favorited.
 - Light and Dark appearance themes with a saved preference; theme changes update the main interface, tables, classic text/list widgets, progress bars, and dashboard charts.
 - Application Settings window with app information, local storage location, open-folder shortcut, backup/restore actions, and a local-data privacy explanation.
