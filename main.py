@@ -91,8 +91,21 @@ class CTFManager:
             font=("Segoe UI", 16, "bold")
         ).pack(side="left")
 
+        action_buttons = ttk.Frame(heading)
+        action_buttons.pack(side="right")
+
         ttk.Button(
-            heading, text="Export CSV",
+            action_buttons, text="Restore Backup",
+            command=self.restore_backup
+        ).pack(side="right", padx=(8, 0))
+
+        ttk.Button(
+            action_buttons, text="Create Backup",
+            command=self.create_backup
+        ).pack(side="right", padx=(8, 0))
+
+        ttk.Button(
+            action_buttons, text="Export CSV",
             command=self.export_csv
         ).pack(side="right")
 
@@ -314,6 +327,109 @@ class CTFManager:
             parent=self.root
         )
         self.status.config(text=f"CSV files exported to: {export_folder}")
+
+    def create_backup(self):
+        """Save a separate JSON copy of all competitions and challenges."""
+        backup_path = filedialog.asksaveasfilename(
+            title="Create a CTF Manager backup",
+            defaultextension=".json",
+            initialfile="ctf_manager_backup.json",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+        )
+        if not backup_path:
+            return
+
+        try:
+            with Path(backup_path).open("w", encoding="utf-8") as file:
+                json.dump(self.data, file, indent=4)
+        except OSError as error:
+            messagebox.showerror(
+                "Backup error", f"Could not create the backup:\\n{error}",
+                parent=self.root
+            )
+            return
+
+        self.status.config(text=f"Backup created: {backup_path}")
+        messagebox.showinfo(
+            "Backup complete",
+            "Your competitions and challenges have been backed up.",
+            parent=self.root
+        )
+
+    def restore_backup(self):
+        """Restore application data from a valid JSON backup."""
+        backup_path = filedialog.askopenfilename(
+            title="Choose a CTF Manager backup",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+        )
+        if not backup_path:
+            return
+
+        try:
+            with Path(backup_path).open("r", encoding="utf-8") as file:
+                restored_data = json.load(file)
+        except (json.JSONDecodeError, OSError) as error:
+            messagebox.showerror(
+                "Restore error",
+                f"The selected file could not be read as valid JSON:\\n{error}",
+                parent=self.root
+            )
+            return
+
+        if not isinstance(restored_data, dict):
+            messagebox.showerror(
+                "Invalid backup",
+                "This file is not a valid CTF Manager backup.",
+                parent=self.root
+            )
+            return
+
+        restored_data.setdefault("competitions", [])
+        restored_data.setdefault("challenges", [])
+        if (
+            not isinstance(restored_data["competitions"], list)
+            or not isinstance(restored_data["challenges"], list)
+            or not all(isinstance(item, dict) for item in restored_data["competitions"])
+            or not all(isinstance(item, dict) for item in restored_data["challenges"])
+        ):
+            messagebox.showerror(
+                "Invalid backup",
+                "The backup must contain valid competition and challenge lists.",
+                parent=self.root
+            )
+            return
+
+        for competition in restored_data["competitions"]:
+            competition.setdefault("id", uuid.uuid4().hex)
+
+        if not messagebox.askyesno(
+            "Confirm restore",
+            "Restoring this backup will replace all current competitions "
+            "and challenges. Continue?",
+            parent=self.root
+        ):
+            return
+
+        previous_data = self.data
+        self.data = restored_data
+        try:
+            save_data(self.data)
+        except OSError as error:
+            self.data = previous_data
+            messagebox.showerror(
+                "Restore error",
+                f"Could not save the restored data:\\n{error}",
+                parent=self.root
+            )
+            return
+
+        self.refresh_lists()
+        self.status.config(text=f"Backup restored: {backup_path}")
+        messagebox.showinfo(
+            "Restore complete",
+            "Your backup has been restored successfully.",
+            parent=self.root
+        )
 
     def create_competition_tab(self):
         toolbar = ttk.Frame(self.competition_tab)
