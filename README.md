@@ -29,7 +29,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
 - Save data locally in a JSON file.\n- Create portable JSON backups and restore data from a validated backup file.
 - Export competitions and challenges to separate Excel-friendly CSV files, including competition assignments, captured flags, writeups, progress, tags, and attachment filenames.
-- Import multiple challenges from CSV using the exported challenge columns; invalid rows are skipped and existing challenges are preserved.
+- Import multiple challenges from CSV using the exported challenge columns; invalid rows and duplicates are skipped, while existing challenges are preserved. Duplicate detection checks challenge name, category, and competition.
 - Modernized desktop interface with a consistent color theme, redesigned tabs and controls, and a larger responsive starting window.
 - Display challenges in a sortable, multi-column table showing category, points, difficulty, priority, progress, competition, and flag status.
 
@@ -57,4 +57,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 2.5.
+Early development — Version 2.6.
