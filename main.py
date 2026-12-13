@@ -5,13 +5,15 @@ import json
 from datetime import datetime, timedelta
 import uuid
 import shutil
+import sys
 import time
 import webbrowser
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-DATA_FILE = Path("ctf_data.json")
+APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+DATA_FILE = APP_DIR / "ctf_data.json"
 
 
 def load_data():
@@ -57,7 +59,7 @@ def create_automatic_backup():
     if not DATA_FILE.exists():
         return None
 
-    backup_folder = Path("backups")
+    backup_folder = APP_DIR / "backups"
     backup_folder.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     backup_path = backup_folder / f"ctf_backup_{timestamp}.json"
@@ -3340,7 +3342,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 return
 
             challenge_id = existing.get("id") if existing else new_challenge_id
-            target_folder = Path("attachments") / challenge_id
+            target_folder = APP_DIR / "attachments" / challenge_id
             try:
                 target_folder.mkdir(parents=True, exist_ok=True)
                 for source_name in selected_files:
