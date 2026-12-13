@@ -208,6 +208,10 @@ class CTFManager:
             font=("Segoe UI", 10)
         ).pack(anchor="w", pady=(3, 0))
 
+        ttk.Button(
+            header, text="Settings", command=self.open_settings
+        ).pack(side="right", anchor="ne", pady=(8, 0))
+
         notebook = ttk.Notebook(self.root)
         notebook.pack(fill="both", expand=True, padx=20, pady=(0, 12))
 
@@ -229,6 +233,97 @@ class CTFManager:
             self.root, text="Ready", anchor="w", padding=(20, 8)
         )
         self.status.pack(fill="x")
+
+    def open_settings(self):
+        """Show application information and common data-management actions."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("CTF Manager Settings")
+        dialog.geometry("620x470")
+        dialog.minsize(540, 420)
+        dialog.transient(self.root)
+
+        outer = ttk.Frame(dialog, padding=20)
+        outer.pack(fill="both", expand=True)
+
+        ttk.Label(
+            outer, text="Application Settings",
+            font=("Segoe UI", 18, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            outer, text="Version 4.1  |  Python desktop application"
+        ).pack(anchor="w", pady=(3, 16))
+
+        storage = ttk.LabelFrame(outer, text="Local storage", padding=12)
+        storage.pack(fill="x", pady=(0, 12))
+        ttk.Label(
+            storage, text="Application folder",
+            font=("Segoe UI", 9, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            storage, text=str(APP_DIR), wraplength=550
+        ).pack(anchor="w", pady=(3, 9))
+        ttk.Label(
+            storage,
+            text="Your data file: ctf_data.json\\nAutomatic backups: backups/\\nChallenge files: attachments/",
+            justify="left"
+        ).pack(anchor="w")
+        ttk.Button(
+            storage, text="Open Application Folder",
+            command=self.open_application_folder
+        ).pack(anchor="w", pady=(10, 0))
+
+        backup = ttk.LabelFrame(outer, text="Backup and restore", padding=12)
+        backup.pack(fill="x", pady=(0, 12))
+        ttk.Label(
+            backup,
+            text="Create a portable JSON backup or restore one you created earlier.",
+            wraplength=550
+        ).pack(anchor="w", pady=(0, 8))
+        backup_actions = ttk.Frame(backup)
+        backup_actions.pack(anchor="w")
+        ttk.Button(
+            backup_actions, text="Create Backup",
+            command=self.create_backup
+        ).pack(side="left", padx=(0, 8))
+        ttk.Button(
+            backup_actions, text="Restore Backup",
+            command=self.restore_backup
+        ).pack(side="left")
+
+        about = ttk.LabelFrame(outer, text="About and privacy", padding=12)
+        about.pack(fill="x")
+        ttk.Label(
+            about,
+            text=(
+                f"Competitions: {len(self.data.get('competitions', []))}    "
+                f"Challenges: {len(self.data.get('challenges', []))}    "
+                f"Practice sessions: {len(self.data.get('sessions', []))}"
+            )
+        ).pack(anchor="w")
+        ttk.Label(
+            about,
+            text="CTF Manager stores your records locally. Your data is not automatically uploaded to GitHub or a cloud service.",
+            wraplength=550
+        ).pack(anchor="w", pady=(6, 0))
+
+        ttk.Button(
+            outer, text="Close", command=dialog.destroy
+        ).pack(anchor="e", pady=(14, 0))
+
+    def open_application_folder(self):
+        """Open the folder containing the app and its local data."""
+        try:
+            if sys.platform == "win32":
+                import os
+                os.startfile(str(APP_DIR))
+            else:
+                webbrowser.open(APP_DIR.as_uri())
+        except OSError as error:
+            messagebox.showerror(
+                "Could not open folder",
+                f"Open this folder manually:\\n{APP_DIR}\\n\\n{error}",
+                parent=self.root
+            )
 
     def create_dashboard_tab(self):
         """Create the statistics dashboard."""
