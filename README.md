@@ -11,6 +11,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Assign each challenge to a CTF competition or leave it unassigned.
 - Store captured flags and writeups/solution notes for each challenge.
 - Show whether a flag has been captured in the challenge list.
+- View a selected challenge's full details, captured flag, and writeup without opening the edit form.
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
 - Save data locally in a JSON file.
 
@@ -35,11 +36,10 @@ The application creates `ctf_data.json` automatically when data is first saved.
 
 ## Planned features
 
-- Edit challenges.
 - Search and filter records.
 - Display progress statistics.
 - Export data to CSV.
 
 ## Project status
 
-Early development — Version 0.5.
+Early development — Version 0.6.
