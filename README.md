@@ -24,7 +24,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Sort challenges by name, points, difficulty, priority, or solved status.
 - Add multiple comma-separated tags to challenges; tags appear in details and lists, are searchable, and are included in CSV exports.
 - Track challenge progress as Not Started, In Progress, Stuck, or Solved; progress appears in the challenge form, list, details, search, filters, and CSV exports.
-- Attach screenshots, evidence files, and other resources to individual challenges; open or remove attachments from the challenge editor.
+- Attach screenshots, evidence files, and other resources to individual challenges; open or remove attachments from the challenge editor. Files are copied into the local `attachments/` folder, which is excluded from Git.
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
 - Save data locally in a JSON file.\n- Create portable JSON backups and restore data from a validated backup file.
 - Export competitions and challenges to separate Excel-friendly CSV files, including competition assignments, captured flags, writeups, progress, tags, and attachment filenames.
@@ -46,7 +46,7 @@ No third-party packages are required for the current version.
 python main.py
 ```
 
-The application creates `ctf_data.json` automatically when data is first saved.
+The application creates `ctf_data.json` automatically when data is first saved. Challenge evidence is stored separately in `attachments/`; keep that folder alongside your JSON data. The JSON backup currently stores attachment references, not the actual files.
 
 ## Planned features
 
