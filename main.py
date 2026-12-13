@@ -268,6 +268,57 @@ class CTFManager:
             value.pack()
             self.stat_values[key] = value
 
+        challenge_insights = ttk.LabelFrame(
+            self.dashboard_tab, text="Personal challenge performance", padding=10
+        )
+        challenge_insights.pack(fill="x", pady=(14, 0))
+
+        insight_cards = ttk.Frame(challenge_insights)
+        insight_cards.pack(fill="x")
+        self.challenge_performance_values = {}
+        challenge_stats = [
+            ("Solved", "solved"),
+            ("Success rate", "success_rate"),
+            ("Unsolved", "unsolved"),
+            ("Average points per solve", "average_points")
+        ]
+        for column, (label, key) in enumerate(challenge_stats):
+            card = ttk.Frame(insight_cards, padding=7)
+            card.grid(row=0, column=column, sticky="nsew", padx=4)
+            insight_cards.columnconfigure(column, weight=1)
+            ttk.Label(card, text=label).pack()
+            value = ttk.Label(card, text="0", font=("Segoe UI", 15, "bold"))
+            value.pack()
+            self.challenge_performance_values[key] = value
+
+        category_frame = ttk.LabelFrame(
+            challenge_insights, text="Category performance", padding=5
+        )
+        category_frame.pack(fill="x", pady=(8, 0))
+        category_columns = ("category", "total", "solved", "rate")
+        self.category_performance = ttk.Treeview(
+            category_frame, columns=category_columns, show="headings", height=4
+        )
+        category_headings = {
+            "category": ("Category", 250),
+            "total": ("Challenges", 100),
+            "solved": ("Solved", 90),
+            "rate": ("Success rate", 110)
+        }
+        for column, (label, width) in category_headings.items():
+            self.category_performance.heading(column, text=label)
+            self.category_performance.column(
+                column, width=width,
+                anchor="w" if column == "category" else "center"
+            )
+        category_scroll = ttk.Scrollbar(
+            category_frame, orient="vertical",
+            command=self.category_performance.yview
+        )
+        self.category_performance.configure(yscrollcommand=category_scroll.set)
+        self.category_performance.pack(side="left", fill="both", expand=True)
+        category_scroll.pack(side="right", fill="y")
+
         performance_frame = ttk.LabelFrame(
             self.dashboard_tab, text="Competition performance", padding=12
         )
@@ -370,6 +421,54 @@ class CTFManager:
         self.stat_values["captured"].config(text=str(len(captured)))
         self.stat_values["points"].config(text=str(points_earned))
 
+        def is_solved(challenge):
+            return (
+                challenge.get("progress") == "Solved"
+                or bool(challenge.get("flag", "").strip())
+            )
+
+        solved_challenges = [challenge for challenge in challenges if is_solved(challenge)]
+        unsolved_count = len(challenges) - len(solved_challenges)
+        success_rate = (
+            len(solved_challenges) / len(challenges) * 100 if challenges else 0
+        )
+        average_points = (
+            sum(int(challenge.get("points", 0)) for challenge in solved_challenges)
+            / len(solved_challenges) if solved_challenges else 0
+        )
+
+        self.challenge_performance_values["solved"].config(
+            text=str(len(solved_challenges))
+        )
+        self.challenge_performance_values["success_rate"].config(
+            text=f"{success_rate:.1f}%"
+        )
+        self.challenge_performance_values["unsolved"].config(
+            text=str(unsolved_count)
+        )
+        self.challenge_performance_values["average_points"].config(
+            text=f"{average_points:.1f}"
+        )
+
+        category_performance = {}
+        for challenge in challenges:
+            category = challenge.get("category", "").strip() or "Uncategorised"
+            stats = category_performance.setdefault(category, {"total": 0, "solved": 0})
+            stats["total"] += 1
+            if is_solved(challenge):
+                stats["solved"] += 1
+
+        self.category_performance.delete(*self.category_performance.get_children())
+        for category, stats in sorted(
+            category_performance.items(),
+            key=lambda item: (-item[1]["total"], item[0].casefold())
+        ):
+            rate = stats["solved"] / stats["total"] * 100
+            self.category_performance.insert(
+                "", tk.END,
+                values=(category, stats["total"], stats["solved"], f"{rate:.1f}%")
+            )
+
         completed = [
             competition for competition in self.data["competitions"]
             if competition.get("status") == "Completed"
@@ -419,6 +518,29 @@ class CTFManager:
         for row in leaderboard_rows:
             self.leaderboard.insert("", tk.END, values=row)
 
+        categories = {}
+        progress_counts = {}
+        difficulty_counts = {}
+        for challenge in challenges:
+            category = challenge.get("category", "").strip() or "Uncategorised"
+            categories[category] = categories.get(category, 0) + 1
+
+            progress = challenge.get("progress")
+            if not progress:
+                progress = "Solved" if challenge.get("flag", "").strip() else "Not Started"
+            progress_counts[progress] = progress_counts.get(progress, 0) + 1
+
+            difficulty = challenge.get("difficulty", "Medium") or "Medium"
+            difficulty_counts[difficulty] = difficulty_counts.get(difficulty, 0) + 1
+
+        self.analytics_data = {
+            "category": categories,
+            "progress": progress_counts,
+            "difficulty": difficulty_counts
+        }
+        for chart_key in self.analytics_canvases:
+            self.draw_analytics_chart(chart_key)
+
     def sort_leaderboard(self, column):
         """Sort the leaderboard by the selected column."""
         columns = {
@@ -451,29 +573,6 @@ class CTFManager:
         self.leaderboard.delete(*self.leaderboard.get_children())
         for row in rows:
             self.leaderboard.insert("", tk.END, values=row)
-
-        categories = {}
-        progress_counts = {}
-        difficulty_counts = {}
-        for challenge in challenges:
-            category = challenge.get("category", "").strip() or "Uncategorised"
-            categories[category] = categories.get(category, 0) + 1
-
-            progress = challenge.get("progress")
-            if not progress:
-                progress = "Solved" if challenge.get("flag", "").strip() else "Not Started"
-            progress_counts[progress] = progress_counts.get(progress, 0) + 1
-
-            difficulty = challenge.get("difficulty", "Medium") or "Medium"
-            difficulty_counts[difficulty] = difficulty_counts.get(difficulty, 0) + 1
-
-        self.analytics_data = {
-            "category": categories,
-            "progress": progress_counts,
-            "difficulty": difficulty_counts
-        }
-        for chart_key in self.analytics_canvases:
-            self.draw_analytics_chart(chart_key)
 
     def draw_analytics_chart(self, chart_key):
         """Draw a compact horizontal bar chart on a Tkinter Canvas."""
