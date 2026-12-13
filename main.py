@@ -1708,6 +1708,11 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
+            toolbar, text="Add from Template",
+            command=self.choose_challenge_template
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Edit Selected",
             command=self.edit_challenge
         ).pack(side="left", padx=8)
@@ -2948,6 +2953,112 @@ class CTFManager:
         ).pack(fill="x", pady=4)
         dialog.protocol("WM_DELETE_WINDOW", close_timer)
 
+    def choose_challenge_template(self):
+        """Let the user choose a category-specific starter for a new challenge."""
+        templates = {
+            "Web": {
+                "category": "Web", "points": 100, "difficulty": "Medium",
+                "priority": "Normal", "tags": ["web", "enumeration"],
+                "writeup": "## Summary\\n\\n## Target and Enumeration\\n\\n"
+                           "## Vulnerability\\n\\n## Exploitation Steps\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "Forensics": {
+                "category": "Forensics", "points": 100, "difficulty": "Medium",
+                "priority": "Normal", "tags": ["forensics", "file-analysis"],
+                "writeup": "## Summary\\n\\n## Evidence\\n\\n"
+                           "## Analysis Tools\\n\\n## Findings\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "Cryptography": {
+                "category": "Cryptography", "points": 100, "difficulty": "Medium",
+                "priority": "Normal", "tags": ["crypto", "encoding"],
+                "writeup": "## Summary\\n\\n## Cipher / Encoding\\n\\n"
+                           "## Analysis\\n\\n## Solution\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "Reverse Engineering": {
+                "category": "Reverse Engineering", "points": 150,
+                "difficulty": "Hard", "priority": "Normal",
+                "tags": ["reverse-engineering", "binary-analysis"],
+                "writeup": "## Summary\\n\\n## Binary Information\\n\\n"
+                           "## Static Analysis\\n\\n## Dynamic Analysis\\n\\n"
+                           "## Solution\\n\\n## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "OSINT": {
+                "category": "OSINT", "points": 100, "difficulty": "Medium",
+                "priority": "Normal", "tags": ["osint", "reconnaissance"],
+                "writeup": "## Summary\\n\\n## Starting Clues\\n\\n"
+                           "## Search Process\\n\\n## Sources and Verification\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "Pwn": {
+                "category": "Pwn", "points": 200, "difficulty": "Hard",
+                "priority": "High", "tags": ["pwn", "binary-exploitation"],
+                "writeup": "## Summary\\n\\n## Binary Protections\\n\\n"
+                           "## Vulnerability Analysis\\n\\n"
+                           "## Exploit Development\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            },
+            "Misc": {
+                "category": "Misc", "points": 100, "difficulty": "Medium",
+                "priority": "Normal", "tags": ["misc"],
+                "writeup": "## Summary\\n\\n## Challenge Clues\\n\\n"
+                           "## Investigation\\n\\n## Solution\\n\\n"
+                           "## Flag\\n\\n## Lessons Learned\\n"
+            }
+        }
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Choose a Challenge Template")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame, text="Start with a category template",
+            font=("Segoe UI", 13, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Templates prefill category, suggested points, difficulty, tags, and a writeup outline."
+        ).pack(anchor="w", pady=(4, 10))
+        selected = tk.StringVar(value="Web")
+        combo = ttk.Combobox(
+            frame, textvariable=selected, values=list(templates),
+            state="readonly", width=30
+        )
+        combo.pack(fill="x")
+        description = ttk.Label(frame, text="", wraplength=360)
+        description.pack(anchor="w", pady=10)
+
+        descriptions = {
+            "Web": "For websites, APIs, authentication, and injection flaws.",
+            "Forensics": "For disk, memory, network, and file investigations.",
+            "Cryptography": "For ciphers, encoding, hashes, and key analysis.",
+            "Reverse Engineering": "For analyzing compiled programs and binaries.",
+            "OSINT": "For finding and verifying information from public sources.",
+            "Pwn": "For binary exploitation and memory-corruption challenges.",
+            "Misc": "For puzzles and challenges that do not fit other categories."
+        }
+
+        def update_description(event=None):
+            description.config(text=descriptions.get(selected.get(), ""))
+
+        def create_from_template():
+            template = templates[selected.get()].copy()
+            dialog.destroy()
+            self.challenge_form("Add Challenge from Template", template=template)
+
+        combo.bind("<<ComboboxSelected>>", update_description)
+        update_description()
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right")
+        ttk.Button(
+            buttons, text="Continue", command=create_from_template
+        ).pack(side="right", padx=8)
+
     def add_challenge(self):
         self.challenge_form("Add Challenge")
 
@@ -2962,7 +3073,7 @@ class CTFManager:
         challenge = self.visible_challenges[int(selected[0])]
         self.challenge_form("Edit Challenge", challenge)
 
-    def challenge_form(self, title, existing=None):
+    def challenge_form(self, title, existing=None, template=None):
         """Open a form for adding or editing a challenge."""
         dialog = tk.Toplevel(self.root)
         dialog.title(title)
@@ -2989,12 +3100,16 @@ class CTFManager:
             values=sorted(self.data.get("categories", []), key=str.lower)
         )
         category_entry.grid(row=1, column=1, pady=6)
+        if template and existing is None:
+            category_entry.set(template.get("category", ""))
 
         ttk.Label(frame, text="Points").grid(
             row=2, column=0, sticky="w", pady=6
         )
         points_entry = ttk.Entry(frame, width=35)
         points_entry.grid(row=2, column=1, pady=6)
+        if template and existing is None:
+            points_entry.insert(0, str(template.get("points", 100)))
 
         ttk.Label(frame, text="Competition").grid(
             row=3, column=0, sticky="w", pady=6
@@ -3031,7 +3146,7 @@ class CTFManager:
             state="readonly"
         )
         difficulty_combo.grid(row=4, column=1, pady=6)
-        difficulty_combo.set(existing.get("difficulty", "Medium") if existing else "Medium")
+        difficulty_combo.set(existing.get("difficulty", "Medium") if existing else template.get("difficulty", "Medium") if template else "Medium")
 
         ttk.Label(frame, text="Priority").grid(
             row=5, column=0, sticky="w", pady=6
@@ -3042,7 +3157,7 @@ class CTFManager:
             state="readonly"
         )
         priority_combo.grid(row=5, column=1, pady=6)
-        priority_combo.set(existing.get("priority", "Normal") if existing else "Normal")
+        priority_combo.set(existing.get("priority", "Normal") if existing else template.get("priority", "Normal") if template else "Normal")
 
         ttk.Label(frame, text="Progress").grid(
             row=6, column=0, sticky="w", pady=6
@@ -3197,8 +3312,12 @@ class CTFManager:
         new_challenge_id = uuid.uuid4().hex
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
+        elif template:
+            tags_entry.insert(0, ", ".join(template.get("tags", [])))
             flag_entry.insert(0, existing.get("flag", ""))
             writeup_text.insert("1.0", existing.get("writeup", ""))
+        elif template:
+            writeup_text.insert("1.0", template.get("writeup", ""))
 
         def save_challenge():
             name = name_entry.get().strip()
