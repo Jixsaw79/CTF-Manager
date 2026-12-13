@@ -4,7 +4,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 
 ## Current features
 
-**Current version: 4.8**
+**Current version: 5.0**
 
 - Practice calendar with month navigation, highlighted practice days, current consecutive-day streak, and best-ever streak.
 - Per-challenge practice timer with start, pause, resume, and stop-and-save controls; timed sessions are added to practice history.
@@ -19,7 +19,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Custom challenge collections: create named groups, assign multiple collections to a challenge, filter the challenge list by collection, and delete a collection without deleting its challenges.
 - Challenge archive and restore: hide older challenges from the active list without deleting their flags, writeups, attachments, favorites, or practice history; switch between Active, Archived, and All views.
 - Challenge favorites with a one-click toggle, a dedicated Favorites filter, and a star indicator in the challenge table; existing challenge records default to not favorited.
-- Light and Dark appearance themes with a saved preference; theme changes update the main interface, tables, classic text/list widgets, progress bars, and dashboard charts.
+- Complete Version 5.0 visual refresh: refined Light and Dark palettes, improved typography and spacing, clearer visual hierarchy, modernized buttons and inputs, polished tabs and tables, alternating table rows, themed calendar, cleaner status bar, and consistent focus/hover/selection states.
 - Application Settings window with app information, local storage location, open-folder shortcut, backup/restore actions, and a local-data privacy explanation.
 - Windows EXE packaging with a local build script and GitHub Actions workflow; application data, backups, and attachments are stored beside the executable.
 - Exportable HTML performance report with competition history, challenge results, category performance, points, and practice statistics; designed for printing or saving as PDF, and excludes captured flag values and writeups.
@@ -105,4 +105,4 @@ python -m unittest discover -s tests -v
 
 ## Project status
 
-Version 4.8 — feature-complete for the current project scope. Continue testing the desktop interface on the target Windows machine, especially file operations and screen-size behavior.
+Version 5.0 — final visual polish release. The interface has been refreshed across the main window, navigation, controls, tables, calendar, charts, and dialogs while retaining the existing local data format and features.
