@@ -5,6 +5,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 ## Current features
 
 - Dashboard with competition, challenge, captured-flag, and earned-point totals.
+- Personal challenge performance metrics: solved count, success rate, unsolved count, average points per solve, and category-wise success rates.
 - Visual challenge analytics for category, progress status, and difficulty distributions.
 - Challenge counts and solved counts grouped by category.
 - Competition performance overview with completed count, best rank, average rank, and a sortable competition leaderboard.
@@ -58,4 +59,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 2.7.
+Early development — Version 2.8.
