@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta
 import uuid
 import shutil
+import time
 import webbrowser
 import tkinter as tk
 from pathlib import Path
@@ -1617,6 +1618,11 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
+            toolbar, text="Start Challenge Timer",
+            command=self.start_challenge_timer
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Import CSV",
             command=self.import_challenges_csv
         ).pack(side="left", padx=8)
@@ -2034,6 +2040,148 @@ class CTFManager:
         parent.clipboard_clear()
         parent.clipboard_append(content)
         self.status.config(text="Writeup copied to clipboard.")
+
+
+    def start_challenge_timer(self):
+        """Open a timer for the currently selected challenge."""
+        selected = self.challenge_list.selection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a challenge",
+                "Select a challenge before starting its timer."
+            )
+            return
+
+        challenge = self.visible_challenges[int(selected[0])]
+        dialog = tk.Toplevel(self.root)
+        dialog.title(f"Practice Timer - {challenge.get('name', 'Challenge')}")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+
+        frame = ttk.Frame(dialog, padding=22)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(
+            frame, text=challenge.get("name", "Unnamed challenge"),
+            font=("Segoe UI", 12, "bold"), wraplength=360
+        ).pack(pady=(0, 12))
+
+        timer_label = ttk.Label(
+            frame, text="00:00:00", font=("Segoe UI", 30, "bold")
+        )
+        timer_label.pack(pady=10)
+
+        status_label = ttk.Label(frame, text="Ready")
+        status_label.pack(pady=(0, 14))
+
+        elapsed_before_start = 0.0
+        started_at = None
+        running = False
+        after_id = None
+
+        def elapsed_seconds():
+            if running and started_at is not None:
+                return elapsed_before_start + (time.monotonic() - started_at)
+            return elapsed_before_start
+
+        def update_clock():
+            nonlocal after_id
+            total = int(elapsed_seconds())
+            hours, remainder = divmod(total, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            timer_label.config(text=f"{hours:02d}:{minutes:02d}:{seconds:02d}")
+            if running:
+                after_id = dialog.after(250, update_clock)
+
+        def start_or_resume():
+            nonlocal started_at, running
+            if running:
+                return
+            started_at = time.monotonic()
+            running = True
+            status_label.config(text="Timer running")
+            start_button.config(text="Pause")
+            update_clock()
+
+        def pause_timer():
+            nonlocal elapsed_before_start, started_at, running, after_id
+            if not running:
+                return
+            elapsed_before_start += time.monotonic() - started_at
+            started_at = None
+            running = False
+            if after_id is not None:
+                dialog.after_cancel(after_id)
+                after_id = None
+            status_label.config(text="Paused")
+            start_button.config(text="Resume")
+            update_clock()
+
+        def toggle_timer():
+            if running:
+                pause_timer()
+            else:
+                start_or_resume()
+
+        def stop_and_save():
+            nonlocal running, after_id
+            total_seconds = elapsed_seconds()
+            if total_seconds < 1:
+                messagebox.showinfo(
+                    "No time recorded",
+                    "Run the timer for at least one second before saving.",
+                    parent=dialog
+                )
+                return
+
+            if not messagebox.askyesno(
+                "Save timed practice",
+                "Save this time to Practice Sessions?",
+                parent=dialog
+            ):
+                return
+
+            running = False
+            if after_id is not None:
+                dialog.after_cancel(after_id)
+                after_id = None
+
+            duration_minutes = max(1, int((total_seconds + 59) // 60))
+            session = {
+                "id": uuid.uuid4().hex,
+                "date": datetime.now().strftime("%Y-%m-%d"),
+                "duration": duration_minutes,
+                "category": challenge.get("category", "General") or "General",
+                "competition_id": challenge.get("competition_id", ""),
+                "notes": f"Timed practice: {challenge.get('name', 'Unnamed challenge')}"
+            }
+            self.data.setdefault("sessions", []).append(session)
+            if self.save_and_refresh():
+                self.status.config(
+                    text=f"Saved {duration_minutes} minute(s) for {challenge.get('name', 'challenge')}."
+                )
+                dialog.destroy()
+
+        def close_timer():
+            nonlocal running, after_id
+            if running:
+                running = False
+            if after_id is not None:
+                dialog.after_cancel(after_id)
+                after_id = None
+            dialog.destroy()
+
+        start_button = ttk.Button(
+            frame, text="Start", command=toggle_timer
+        )
+        start_button.pack(fill="x", pady=4)
+        ttk.Button(
+            frame, text="Stop & Save", command=stop_and_save
+        ).pack(fill="x", pady=4)
+        ttk.Button(
+            frame, text="Close Without Saving", command=close_timer
+        ).pack(fill="x", pady=4)
+        dialog.protocol("WM_DELETE_WINDOW", close_timer)
 
     def add_challenge(self):
         self.challenge_form("Add Challenge")
