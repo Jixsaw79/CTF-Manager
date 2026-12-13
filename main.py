@@ -77,12 +77,104 @@ class CTFManager:
     def __init__(self, root):
         self.root = root
         self.root.title("CTF Manager")
-        self.root.geometry("1000x650")
-        self.root.minsize(780, 500)
+        self.root.geometry("1120x740")
+        self.root.minsize(900, 600)
+        self.configure_styles()
 
         self.data = load_data()
         self.create_interface()
         self.refresh_lists()
+
+    def configure_styles(self):
+        """Apply a consistent, modern theme to the desktop interface."""
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        background = "#f3f5f9"
+        surface = "#ffffff"
+        foreground = "#172033"
+        muted = "#64748b"
+        accent = "#3157d5"
+        border = "#dce2ec"
+
+        self.root.configure(background=background)
+        self.root.option_add("*Font", ("Segoe UI", 10))
+        self.root.option_add("*Listbox.background", surface)
+        self.root.option_add("*Listbox.foreground", foreground)
+        self.root.option_add("*Listbox.selectBackground", accent)
+        self.root.option_add("*Listbox.selectForeground", "#ffffff")
+        self.root.option_add("*Text.background", surface)
+        self.root.option_add("*Text.foreground", foreground)
+        self.root.option_add("*Text.insertBackground", foreground)
+
+        style.configure("TFrame", background=background)
+        style.configure("TLabel", background=background, foreground=foreground)
+        style.configure(
+            "TButton", padding=(12, 7), background=surface,
+            foreground=foreground, bordercolor=border
+        )
+        style.map(
+            "TButton",
+            background=[("active", "#e8edff"), ("pressed", "#dce5ff")],
+            foreground=[("disabled", muted)]
+        )
+        style.configure(
+            "Accent.TButton", padding=(13, 8),
+            background=accent, foreground="#ffffff",
+            bordercolor=accent, font=("Segoe UI", 10, "bold")
+        )
+        style.map(
+            "Accent.TButton",
+            background=[("active", "#2446b5"), ("pressed", "#1d3b9b")],
+            foreground=[("active", "#ffffff")]
+        )
+        style.configure(
+            "TNotebook", background=background, borderwidth=0,
+            tabmargins=(2, 6, 2, 0)
+        )
+        style.configure(
+            "TNotebook.Tab", padding=(18, 10),
+            background="#e8ecf4", foreground=muted
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", surface)],
+            foreground=[("selected", accent)]
+        )
+        style.configure(
+            "TLabelframe", background=surface,
+            bordercolor=border, relief="solid"
+        )
+        style.configure(
+            "TLabelframe.Label", background=surface,
+            foreground=foreground, font=("Segoe UI", 10, "bold")
+        )
+        style.configure(
+            "TEntry", padding=7, fieldbackground=surface,
+            foreground=foreground
+        )
+        style.configure(
+            "TCombobox", padding=6, fieldbackground=surface,
+            foreground=foreground
+        )
+        style.configure(
+            "Treeview", rowheight=28, background=surface,
+            fieldbackground=surface, foreground=foreground,
+            bordercolor=border
+        )
+        style.configure(
+            "Treeview.Heading", padding=8,
+            background="#e8ecf4", foreground=foreground,
+            font=("Segoe UI", 9, "bold")
+        )
+        style.map(
+            "Treeview",
+            background=[("selected", "#dce5ff")],
+            foreground=[("selected", foreground)]
+        )
 
     def create_interface(self):
         header = ttk.Frame(self.root, padding=(20, 18))
@@ -90,7 +182,7 @@ class CTFManager:
 
         ttk.Label(
             header, text="CTF MANAGER",
-            font=("Segoe UI", 23, "bold")
+            font=("Segoe UI", 24, "bold")
         ).pack(anchor="w")
 
         ttk.Label(
