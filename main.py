@@ -2055,6 +2055,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         ).pack(side="left", padx=8)
 
         ttk.Button(
+            toolbar, text="Archive / Restore",
+            command=self.toggle_selected_archive
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Delete Selected",
             command=self.delete_challenge
         ).pack(side="left")
@@ -2116,6 +2121,16 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         favorite_combo.pack(side="left", padx=(6, 16))
         favorite_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
+        ttk.Label(filter_frame, text="Archive:").pack(side="left")
+        self.challenge_archive_filter = tk.StringVar(value="Active")
+        archive_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_archive_filter,
+            values=["Active", "Archived", "All"],
+            state="readonly", width=11
+        )
+        archive_combo.pack(side="left", padx=(6, 16))
+        archive_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
+
         ttk.Label(filter_frame, text="Flag:").pack(side="left")
         self.challenge_status_filter = tk.StringVar(value="All")
         status_combo = ttk.Combobox(
@@ -2173,7 +2188,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         list_frame.pack(fill="both", expand=True)
 
         columns = ("name", "category", "points", "difficulty",
-                   "priority", "progress", "competition", "flag", "favorite")
+                   "priority", "progress", "competition", "flag", "favorite", "archive")
         self.challenge_list = ttk.Treeview(
             list_frame, columns=columns, show="headings",
             selectmode="browse"
@@ -2183,7 +2198,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             "points": ("Points", 65), "difficulty": ("Difficulty", 85),
             "priority": ("Priority", 75), "progress": ("Progress", 105),
             "competition": ("Competition", 145), "flag": ("Flag", 90),
-            "favorite": ("★", 45)
+            "favorite": ("★", 45), "archive": ("Archive", 80)
         }
         for column, (heading, width) in headings.items():
             self.challenge_list.heading(column, text=heading)
@@ -2762,6 +2777,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Difficulty\n{challenge.get('difficulty', 'Medium')}\n\n"
                 f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
                 f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
+                f"Archive status\n{'Archived' if challenge.get('archived', False) else 'Active'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
                 f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
                 f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
@@ -3804,11 +3820,32 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 text=f"{challenge.get('name', 'Challenge')} {state} favorites"
             )
 
+    def toggle_selected_archive(self):
+        """Archive or restore the selected challenge without deleting it."""
+        selected = self.challenge_list.selection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a challenge",
+                "Choose a challenge before archiving or restoring it.",
+                parent=self.root
+            )
+            return
+
+        challenge = self.visible_challenges[int(selected[0])]
+        was_archived = bool(challenge.get("archived", False))
+        challenge["archived"] = not was_archived
+        if self.save_and_refresh():
+            action = "archived" if challenge["archived"] else "restored"
+            self.status.config(
+                text=f"{challenge.get('name', 'Challenge')} {action}"
+            )
+
     def clear_challenge_filters(self):
         """Reset the search box and both challenge filters."""
         self.challenge_search.set("")
         self.challenge_status_filter.set("All")
         self.challenge_favorite_filter.set("All")
+        self.challenge_archive_filter.set("Active")
         self.challenge_progress_filter.set("All progress")
         self.challenge_category_filter.set("All categories")
         self.filter_challenges()
@@ -3821,6 +3858,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         category_filter = self.challenge_category_filter.get()
         sort_option = self.challenge_sort.get()
         favorite_filter = self.challenge_favorite_filter.get()
+        archive_filter = self.challenge_archive_filter.get()
 
         categories = sorted({
             item.strip() for item in self.data.get("categories", []) if item.strip()
@@ -3851,6 +3889,12 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 " ".join(challenge.get("tags", [])),
                 competition_name
             ]).lower()
+
+            is_archived = bool(challenge.get("archived", False))
+            if archive_filter == "Active" and is_archived:
+                continue
+            if archive_filter == "Archived" and not is_archived:
+                continue
 
             is_solved = bool(challenge.get("flag", "").strip())
             progress = challenge.get(
@@ -3942,7 +3986,8 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                     progress,
                     competition_name,
                     "Captured" if challenge.get("flag", "").strip() else "No flag",
-                    "★" if challenge.get("favorite", False) else ""
+                    "★" if challenge.get("favorite", False) else "",
+                    "Archived" if challenge.get("archived", False) else "Active"
                 )
             )
 
