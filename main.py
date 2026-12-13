@@ -362,6 +362,29 @@ class CTFManager:
         self.category_performance.pack(side="left", fill="both", expand=True)
         category_scroll.pack(side="right", fill="y")
 
+        intelligence_frame = ttk.LabelFrame(
+            challenge_insights, text="CTF intelligence", padding=9
+        )
+        intelligence_frame.pack(fill="x", pady=(9, 0))
+        self.intelligence_values = {}
+        intelligence_items = [
+            ("Strongest category", "strongest"),
+            ("Needs most work", "weakest"),
+            ("Average tracked solve time", "average_time"),
+            ("Practice this week", "weekly_practice")
+        ]
+        for column, (label, key) in enumerate(intelligence_items):
+            item_frame = ttk.Frame(intelligence_frame, padding=5)
+            item_frame.grid(row=0, column=column, sticky="nsew", padx=3)
+            intelligence_frame.columnconfigure(column, weight=1)
+            ttk.Label(item_frame, text=label, wraplength=145).pack()
+            value = ttk.Label(
+                item_frame, text="—", font=("Segoe UI", 11, "bold"),
+                wraplength=150
+            )
+            value.pack(pady=(3, 0))
+            self.intelligence_values[key] = value
+
         performance_frame = ttk.LabelFrame(
             self.dashboard_tab, text="Competition performance", padding=12
         )
@@ -608,6 +631,78 @@ class CTFManager:
                 "", tk.END,
                 values=(category, stats["total"], stats["solved"], f"{rate:.1f}%")
             )
+
+        # Compare category success rates to identify strengths and gaps.
+        if category_performance:
+            strongest = max(
+                category_performance.items(),
+                key=lambda item: (
+                    item[1]["solved"] / item[1]["total"],
+                    item[1]["solved"], item[0].casefold()
+                )
+            )
+            weakest = min(
+                category_performance.items(),
+                key=lambda item: (
+                    item[1]["solved"] / item[1]["total"],
+                    -item[1]["total"], item[0].casefold()
+                )
+            )
+            self.intelligence_values["strongest"].config(
+                text=f"{strongest[0]} ({strongest[1]['solved']}/{strongest[1]['total']})"
+            )
+            self.intelligence_values["weakest"].config(
+                text=f"{weakest[0]} ({weakest[1]['solved']}/{weakest[1]['total']})"
+            )
+        else:
+            self.intelligence_values["strongest"].config(text="—")
+            self.intelligence_values["weakest"].config(text="—")
+
+        # Timer-created sessions use a consistent note prefix and challenge name.
+        timed_challenge_minutes = {}
+        for session in self.data.get("sessions", []):
+            note = session.get("notes", "")
+            prefix = "Timed practice: "
+            if not note.startswith(prefix):
+                continue
+            challenge_name = note[len(prefix):].strip()
+            if not challenge_name:
+                continue
+            try:
+                minutes = int(session.get("duration", 0))
+            except (TypeError, ValueError):
+                continue
+            timed_challenge_minutes[challenge_name] = (
+                timed_challenge_minutes.get(challenge_name, 0) + minutes
+            )
+
+        if timed_challenge_minutes:
+            average_minutes = (
+                sum(timed_challenge_minutes.values()) /
+                len(timed_challenge_minutes)
+            )
+            hours, minutes = divmod(round(average_minutes), 60)
+            average_text = f"{hours}h {minutes:02d}m" if hours else f"{minutes} min"
+            self.intelligence_values["average_time"].config(text=average_text)
+        else:
+            self.intelligence_values["average_time"].config(text="No timer data")
+
+        today = datetime.now().date()
+        week_start = today - timedelta(days=6)
+        weekly_practice = 0
+        for session in self.data.get("sessions", []):
+            try:
+                session_day = datetime.strptime(
+                    session.get("date", ""), "%Y-%m-%d"
+                ).date()
+                duration = int(session.get("duration", 0))
+            except (TypeError, ValueError):
+                continue
+            if week_start <= session_day <= today:
+                weekly_practice += duration
+        self.intelligence_values["weekly_practice"].config(
+            text=f"{weekly_practice / 60:.1f} hours"
+        )
 
         completed = [
             competition for competition in self.data["competitions"]
