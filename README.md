@@ -19,8 +19,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Store captured flags and writeups/solution notes for each challenge.
 - Show whether a flag has been captured in the challenge list.
 - View a selected challenge's full details, captured flag, and writeup without opening the edit form.
-- Search challenges instantly by challenge name, category, or competition name.
-- Filter challenges by solved/unsolved status and category, with a Clear button to reset all filters.
+- Search challenges instantly by challenge name, category, competition name, difficulty, priority, progress, or tags.
+- Filter challenges by captured-flag status, progress, and category, with a Clear button to reset all filters.
 - Sort challenges by name, points, difficulty, priority, or solved status.
 - Add multiple comma-separated tags to challenges; tags appear in details and lists, are searchable, and are included in CSV exports.
 - Track challenge progress as Not Started, In Progress, Stuck, or Solved; progress appears in the challenge form, list, details, search, filters, and CSV exports.
