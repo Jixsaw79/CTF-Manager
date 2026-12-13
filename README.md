@@ -11,7 +11,9 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
 - Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 - Flag Vault for searching captured flags by challenge, category, or competition; flag values are hidden by default and can be revealed or copied from the vault.
-- Exportable HTML performance report with competition history, challenge results, category performance, points, and practice statistics; designed for printing or saving as PDF, and excludes captured flag values and writeups.\n- Category-based challenge templates for Web, Forensics, Cryptography, Reverse Engineering, OSINT, Pwn, and Misc; templates prefill suggested points, difficulty, tags, and a structured writeup outline.
+- Windows EXE packaging with a local build script and GitHub Actions workflow; application data, backups, and attachments are stored beside the executable.
+- Exportable HTML performance report with competition history, challenge results, category performance, points, and practice statistics; designed for printing or saving as PDF, and excludes captured flag values and writeups.
+- Category-based challenge templates for Web, Forensics, Cryptography, Reverse Engineering, OSINT, Pwn, and Misc; templates prefill suggested points, difficulty, tags, and a structured writeup outline.
 
 - Study goals: set weekly practice-hour and daily practice-minute targets, with live progress bars calculated from logged sessions.
 
@@ -41,7 +43,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Track challenge progress as Not Started, In Progress, Stuck, or Solved; progress appears in the challenge form, list, details, search, filters, and CSV exports.
 - Attach screenshots, evidence files, and other resources to individual challenges; open or remove attachments from the challenge editor. Files are copied into the local `attachments/` folder, which is excluded from Git.
 - Automatically keep existing challenge data when a competition is deleted by marking its challenges unassigned.
-- Save data locally in a JSON file.\n- Create portable JSON backups and restore data from a validated backup file.
+- Save data locally in a JSON file.
+- Create portable JSON backups and restore data from a validated backup file.
 - Export competitions and challenges to separate Excel-friendly CSV files, including competition assignments, captured flags, writeups, progress, tags, and attachment filenames.
 - Import multiple challenges from CSV using the exported challenge columns; invalid rows and duplicates are skipped, while existing challenges are preserved. Duplicate detection checks challenge name, category, and competition.
 - Manage challenge categories from the Challenges tab: add, rename, or delete categories; renaming updates existing challenges, while deleting moves them to Uncategorised. Categories are saved locally and are also created automatically when adding or importing challenges.
@@ -53,7 +56,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Python 3.10 or newer
 - Tkinter (included with most standard Python installations)
 
-No third-party packages are required for the current version.
+The application itself uses only Python's standard library. PyInstaller is used only when building the Windows executable.
 
 ## Run the application
 
@@ -67,9 +70,24 @@ python main.py
 
 The application creates `ctf_data.json` automatically when data is first saved. Before later saves, it creates automatic backups in `backups/` and retains the 10 newest. Challenge evidence is stored separately in `attachments/`; keep that folder alongside your JSON data. JSON backups store attachment references, not the actual files.
 
+## Build a Windows executable
+
+You can build a standalone Windows application on a Windows computer:
+
+1. Install Python 3.10 or newer and make sure the Python launcher (`py`) is available.
+2. Download or clone this repository.
+3. Double-click `build_windows.bat`.
+4. When the build finishes, find `CTFManager.exe` inside the `dist` folder.
+
+The build script installs PyInstaller and packages the app as a single windowed executable. You do not need to install PyInstaller to run an already-built EXE.
+
+You can also build it automatically from GitHub: open the repository's **Actions** tab, select **Build Windows EXE**, run the workflow, and download the `CTFManager-Windows` artifact after it completes.
+
+**Important:** Keep the EXE in a folder where you have write permission. The app stores `ctf_data.json`, `backups/`, and `attachments/` beside the EXE. Keep these items together when moving the application to another computer. Back up this folder regularly.
+
 ## Planned features
 
 
 ## Project status
 
-Early development — Version 3.9.
+Early development — Version 4.0.
