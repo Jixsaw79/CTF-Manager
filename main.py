@@ -723,21 +723,32 @@ class CTFManager:
         list_frame = ttk.Frame(self.challenge_tab)
         list_frame.pack(fill="both", expand=True)
 
-        self.challenge_list = tk.Listbox(
-            list_frame, font=("Segoe UI", 11),
-            activestyle="dotbox", exportselection=False
+        columns = ("name", "category", "points", "difficulty",
+                   "priority", "progress", "competition", "flag")
+        self.challenge_list = ttk.Treeview(
+            list_frame, columns=columns, show="headings",
+            selectmode="browse"
         )
+        headings = {
+            "name": ("Challenge", 190), "category": ("Category", 105),
+            "points": ("Points", 65), "difficulty": ("Difficulty", 85),
+            "priority": ("Priority", 75), "progress": ("Progress", 105),
+            "competition": ("Competition", 145), "flag": ("Flag", 90)
+        }
+        for column, (heading, width) in headings.items():
+            self.challenge_list.heading(column, text=heading)
+            self.challenge_list.column(
+                column, width=width, minwidth=55,
+                anchor="w" if column in ("name", "category", "competition", "progress") else "center"
+            )
         self.challenge_list.pack(side="left", fill="both", expand=True)
 
         scrollbar = ttk.Scrollbar(
-            list_frame, orient="vertical",
-            command=self.challenge_list.yview
+            list_frame, orient="vertical", command=self.challenge_list.yview
         )
         scrollbar.pack(side="right", fill="y")
-        self.challenge_list.config(yscrollcommand=scrollbar.set)
-        self.challenge_list.bind(
-            "<<ListboxSelect>>", self.show_challenge_details
-        )
+        self.challenge_list.configure(yscrollcommand=scrollbar.set)
+        self.challenge_list.bind("<<TreeviewSelect>>", self.show_challenge_details)
 
         details_frame = ttk.LabelFrame(
             self.challenge_tab, text="Challenge details", padding=12
@@ -948,12 +959,12 @@ class CTFManager:
 
     def show_challenge_details(self, event=None):
         """Display the selected challenge without opening the edit form."""
-        selected = self.challenge_list.curselection()
+        selected = self.challenge_list.selection()
         self.challenge_details.config(state="normal")
         self.challenge_details.delete("1.0", tk.END)
 
         if selected:
-            challenge = self.visible_challenges[selected[0]]
+            challenge = self.visible_challenges[int(selected[0])]
             competition_name = "Unassigned"
             for competition in self.data["competitions"]:
                 if competition.get("id") == challenge.get("competition_id"):
@@ -981,14 +992,14 @@ class CTFManager:
         self.challenge_form("Add Challenge")
 
     def edit_challenge(self):
-        selected = self.challenge_list.curselection()
+        selected = self.challenge_list.selection()
         if not selected:
             messagebox.showinfo(
                 "Select a challenge", "Choose a challenge to edit."
             )
             return
 
-        challenge = self.visible_challenges[selected[0]]
+        challenge = self.visible_challenges[int(selected[0])]
         self.challenge_form("Edit Challenge", challenge)
 
     def challenge_form(self, title, existing=None):
@@ -1267,14 +1278,14 @@ class CTFManager:
         name_entry.focus_set()
 
     def delete_challenge(self):
-        selected = self.challenge_list.curselection()
+        selected = self.challenge_list.selection()
         if not selected:
             messagebox.showinfo(
                 "Select a challenge", "Choose a challenge first."
             )
             return
 
-        challenge = self.visible_challenges[selected[0]]
+        challenge = self.visible_challenges[int(selected[0])]
         name = challenge["name"]
         if not messagebox.askyesno(
             "Confirm deletion", f"Delete the challenge '{name}'?"
@@ -1413,26 +1424,31 @@ class CTFManager:
             )
 
         self.visible_challenges = filtered_challenges
-        self.challenge_list.delete(0, tk.END)
-        for challenge in self.visible_challenges:
+        for item_id in self.challenge_list.get_children():
+            self.challenge_list.delete(item_id)
+
+        for index, challenge in enumerate(self.visible_challenges):
             competition_name = "Unassigned"
             for competition in self.data["competitions"]:
                 if competition.get("id") == challenge.get("competition_id"):
                     competition_name = competition.get("name", "Unnamed competition")
                     break
-
-            item = (
-                f"{challenge.get('name', 'Unnamed')}  |  "
-                f"{challenge.get('category', 'Uncategorised')}  |  "
-                f"{challenge.get('points', 0)} points  |  "
-                f"{challenge.get('difficulty', 'Medium')}  |  "
-                f"{challenge.get('priority', 'Normal')} priority  |  "
-                f"Progress: {challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}  |  "
-                f"Tags: {', '.join(challenge.get('tags', [])) or 'None'}  |  "
-                f"{competition_name}  |  "
-                f"{'Flag captured' if challenge.get('flag') else 'No flag'}"
+            progress = challenge.get(
+                "progress", "Solved" if challenge.get("flag", "").strip() else "Not Started"
             )
-            self.challenge_list.insert(tk.END, item)
+            self.challenge_list.insert(
+                "", "end", iid=str(index),
+                values=(
+                    challenge.get("name", "Unnamed"),
+                    challenge.get("category", "Uncategorised"),
+                    challenge.get("points", 0),
+                    challenge.get("difficulty", "Medium"),
+                    challenge.get("priority", "Normal"),
+                    progress,
+                    competition_name,
+                    "Captured" if challenge.get("flag", "").strip() else "No flag"
+                )
+            )
 
         self.show_challenge_details()
 
