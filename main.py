@@ -156,6 +156,23 @@ class CTFManager:
             command=self.delete_challenge
         ).pack(side="left")
 
+        search_frame = ttk.Frame(self.challenge_tab)
+        search_frame.pack(fill="x", pady=(0, 8))
+
+        ttk.Label(search_frame, text="Search challenges:").pack(side="left")
+        self.challenge_search = tk.StringVar()
+        search_entry = ttk.Entry(
+            search_frame, textvariable=self.challenge_search
+        )
+        search_entry.pack(side="left", fill="x", expand=True, padx=8)
+        ttk.Button(
+            search_frame, text="Clear",
+            command=lambda: self.challenge_search.set("")
+        ).pack(side="left")
+        self.challenge_search.trace_add(
+            "write", self.filter_challenges
+        )
+
         list_frame = ttk.Frame(self.challenge_tab)
         list_frame.pack(fill="both", expand=True)
 
@@ -326,7 +343,7 @@ class CTFManager:
         self.challenge_details.delete("1.0", tk.END)
 
         if selected:
-            challenge = self.data["challenges"][selected[0]]
+            challenge = self.visible_challenges[selected[0]]
             competition_name = "Unassigned"
             for competition in self.data["competitions"]:
                 if competition.get("id") == challenge.get("competition_id"):
@@ -356,7 +373,7 @@ class CTFManager:
             )
             return
 
-        challenge = self.data["challenges"][selected[0]]
+        challenge = self.visible_challenges[selected[0]]
         self.challenge_form("Edit Challenge", challenge)
 
     def challenge_form(self, title, existing=None):
@@ -499,14 +516,14 @@ class CTFManager:
             )
             return
 
-        index = selected[0]
-        name = self.data["challenges"][index]["name"]
+        challenge = self.visible_challenges[selected[0]]
+        name = challenge["name"]
         if not messagebox.askyesno(
             "Confirm deletion", f"Delete the challenge '{name}'?"
         ):
             return
 
-        del self.data["challenges"][index]
+        self.data["challenges"].remove(challenge)
         if self.save_and_refresh():
             self.status.config(text=f"Deleted challenge: {name}")
 
@@ -528,6 +545,14 @@ class CTFManager:
                 tk.END, competition.get("name", "Unnamed competition")
             )
 
+        self.filter_challenges()
+        self.show_competition_details()
+
+    def filter_challenges(self, *args):
+        """Filter challenges by name, category, or competition."""
+        query = self.challenge_search.get().strip().lower()
+        self.visible_challenges = []
+
         self.challenge_list.delete(0, tk.END)
         for challenge in self.data["challenges"]:
             competition_name = "Unassigned"
@@ -535,6 +560,17 @@ class CTFManager:
                 if competition.get("id") == challenge.get("competition_id"):
                     competition_name = competition.get("name", "Unnamed competition")
                     break
+
+            searchable_text = " ".join([
+                challenge.get("name", ""),
+                challenge.get("category", ""),
+                competition_name
+            ]).lower()
+
+            if query and query not in searchable_text:
+                continue
+
+            self.visible_challenges.append(challenge)
             item = (
                 f"{challenge.get('name', 'Unnamed')}  |  "
                 f"{challenge.get('category', 'Uncategorised')}  |  "
@@ -544,7 +580,6 @@ class CTFManager:
             )
             self.challenge_list.insert(tk.END, item)
 
-        self.show_competition_details()
         self.show_challenge_details()
 
 
