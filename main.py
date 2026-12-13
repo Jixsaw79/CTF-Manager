@@ -532,7 +532,7 @@ class CTFManager:
         filter_frame = ttk.Frame(self.challenge_tab)
         filter_frame.pack(fill="x", pady=(0, 8))
 
-        ttk.Label(filter_frame, text="Status:").pack(side="left")
+        ttk.Label(filter_frame, text="Flag:").pack(side="left")
         self.challenge_status_filter = tk.StringVar(value="All")
         status_combo = ttk.Combobox(
             filter_frame, textvariable=self.challenge_status_filter,
