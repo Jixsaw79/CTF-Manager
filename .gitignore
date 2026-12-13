@@ -11,3 +11,8 @@ attachments/
 
 # Automatic local data backups
 backups/
+
+# PyInstaller build output
+build/
+dist/
+*.spec
