@@ -520,6 +520,128 @@ class CTFManager:
                 font=("Segoe UI", 8, "bold")
             )
 
+    def import_challenges_csv(self):
+        """Import multiple challenges from a CSV file without replacing existing data."""
+        file_path = filedialog.askopenfilename(
+            title="Choose a challenge CSV file",
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")]
+        )
+        if not file_path:
+            return
+
+        imported = []
+        errors = []
+        competition_lookup = {
+            competition.get("name", "").strip().casefold(): competition.get("id", "")
+            for competition in self.data["competitions"]
+        }
+
+        try:
+            with Path(file_path).open("r", newline="", encoding="utf-8-sig") as file:
+                reader = csv.DictReader(file)
+                required_fields = {"name", "category", "points"}
+                headers = {
+                    header.strip().lower()
+                    for header in (reader.fieldnames or [])
+                    if header
+                }
+                if not required_fields.issubset(headers):
+                    messagebox.showerror(
+                        "Invalid CSV",
+                        "The CSV must contain these columns: name, category, points.",
+                        parent=self.root
+                    )
+                    return
+
+                for row_number, row in enumerate(reader, start=2):
+                    normalized = {
+                        (key or "").strip().lower(): (value or "").strip()
+                        for key, value in row.items()
+                        if key is not None
+                    }
+                    name = normalized.get("name", "")
+                    category = normalized.get("category", "")
+                    points_text = normalized.get("points", "")
+
+                    if not name or not category:
+                        errors.append(f"Row {row_number}: name and category are required.")
+                        continue
+                    try:
+                        points = int(points_text)
+                        if points < 0:
+                            raise ValueError
+                    except ValueError:
+                        errors.append(f"Row {row_number}: points must be a non-negative whole number.")
+                        continue
+
+                    competition_name = normalized.get("competition", "").casefold()
+                    competition_id = competition_lookup.get(competition_name, "")
+                    progress = normalized.get("progress", "Not Started") or "Not Started"
+                    if progress not in ("Not Started", "In Progress", "Stuck", "Solved"):
+                        progress = "Not Started"
+
+                    difficulty = normalized.get("difficulty", "Medium") or "Medium"
+                    if difficulty not in ("Easy", "Medium", "Hard", "Insane"):
+                        difficulty = "Medium"
+
+                    priority = normalized.get("priority", "Normal") or "Normal"
+                    if priority not in ("Low", "Normal", "High"):
+                        priority = "Normal"
+
+                    tags = list(dict.fromkeys(
+                        tag.strip() for tag in normalized.get("tags", "").split(",")
+                        if tag.strip()
+                    ))
+                    imported.append({
+                        "id": uuid.uuid4().hex,
+                        "attachments": [],
+                        "name": name,
+                        "category": category,
+                        "points": points,
+                        "difficulty": difficulty,
+                        "priority": priority,
+                        "progress": progress,
+                        "tags": tags,
+                        "competition_id": competition_id,
+                        "flag": normalized.get("flag", ""),
+                        "writeup": normalized.get("writeup", "")
+                    })
+
+        except (OSError, csv.Error, UnicodeError) as error:
+            messagebox.showerror(
+                "Import error", f"Could not read the CSV file:\\n{error}",
+                parent=self.root
+            )
+            return
+
+        if not imported:
+            summary = "No valid challenges were found in the CSV file."
+            if errors:
+                summary += "\\n\\n" + "\\n".join(errors[:8])
+            messagebox.showwarning("Nothing imported", summary, parent=self.root)
+            return
+
+        confirmation = (
+            f"Import {len(imported)} challenge(s)?\\n\\n"
+            f"Invalid rows to skip: {len(errors)}\\n"
+            "Existing challenges will not be changed."
+        )
+        if not messagebox.askyesno("Confirm CSV import", confirmation, parent=self.root):
+            return
+
+        self.data["challenges"].extend(imported)
+        if not self.save_and_refresh():
+            del self.data["challenges"][-len(imported):]
+            return
+
+        self.status.config(text=f"Imported {len(imported)} challenges from CSV.")
+        summary = f"Successfully imported {len(imported)} challenge(s)."
+        if errors:
+            summary += f"\\n\\nSkipped {len(errors)} invalid row(s):\\n" + "\\n".join(errors[:8])
+            if len(errors) > 8:
+                summary += f"\\n...and {len(errors) - 8} more."
+        messagebox.showinfo("CSV import complete", summary, parent=self.root)
+
     def export_csv(self):
         """Export competitions and challenges as Excel-friendly CSV files."""
         folder = filedialog.askdirectory(
@@ -778,6 +900,11 @@ class CTFManager:
             toolbar, text="Delete Selected",
             command=self.delete_challenge
         ).pack(side="left")
+
+        ttk.Button(
+            toolbar, text="Import CSV",
+            command=self.import_challenges_csv
+        ).pack(side="left", padx=8)
 
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
