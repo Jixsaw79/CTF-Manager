@@ -884,8 +884,16 @@ class CTFManager:
         )
         details_frame.pack(fill="both", expand=True, pady=(12, 0))
 
+        details_toolbar = ttk.Frame(details_frame)
+        details_toolbar.pack(fill="x", pady=(0, 6))
+        self.writeup_button = ttk.Button(
+            details_toolbar, text="Open Writeup",
+            command=self.open_writeup_viewer, state="disabled"
+        )
+        self.writeup_button.pack(side="left")
+
         self.challenge_details = tk.Text(
-            details_frame, height=10, wrap="word",
+            details_frame, height=8, wrap="word",
             font=("Segoe UI", 10), state="disabled",
             relief="flat", background=self.root.cget("background")
         )
@@ -1111,11 +1119,74 @@ class CTFManager:
                 f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
-                f"Writeup / notes\n{challenge.get('writeup') or 'No notes added'}"
+                f"Writeup\n{'Available — open the writeup viewer below.' if challenge.get('writeup', '').strip() else 'No writeup added'}"
             )
             self.challenge_details.insert("1.0", details)
 
         self.challenge_details.config(state="disabled")
+        if selected:
+            has_writeup = bool(challenge.get("writeup", "").strip())
+            self.writeup_button.config(
+                state="normal" if has_writeup else "disabled"
+            )
+            self.selected_challenge_for_writeup = challenge
+        else:
+            self.writeup_button.config(state="disabled")
+            self.selected_challenge_for_writeup = None
+
+    def open_writeup_viewer(self):
+        """Open the selected challenge writeup in a larger read-only window."""
+        challenge = getattr(self, "selected_challenge_for_writeup", None)
+        if not challenge or not challenge.get("writeup", "").strip():
+            return
+
+        viewer = tk.Toplevel(self.root)
+        viewer.title(f"Writeup — {challenge.get('name', 'Challenge')}")
+        viewer.transient(self.root)
+        viewer.geometry("760x600")
+        viewer.minsize(520, 400)
+
+        header = ttk.Frame(viewer, padding=(12, 10))
+        header.pack(fill="x")
+        ttk.Label(
+            header, text=challenge.get("name", "Challenge"),
+            font=("Segoe UI", 14, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            header, text="Read-only challenge writeup",
+            font=("Segoe UI", 9)
+        ).pack(anchor="w", pady=(2, 0))
+
+        content = ttk.Frame(viewer, padding=(12, 0, 12, 8))
+        content.pack(fill="both", expand=True)
+        writeup_view = tk.Text(
+            content, wrap="word", font=("Consolas", 10),
+            padx=10, pady=10, undo=False
+        )
+        writeup_scroll = ttk.Scrollbar(
+            content, orient="vertical", command=writeup_view.yview
+        )
+        writeup_view.configure(yscrollcommand=writeup_scroll.set)
+        writeup_view.pack(side="left", fill="both", expand=True)
+        writeup_scroll.pack(side="right", fill="y")
+        writeup_view.insert("1.0", challenge.get("writeup", ""))
+        writeup_view.config(state="disabled")
+
+        footer = ttk.Frame(viewer, padding=12)
+        footer.pack(fill="x")
+        ttk.Button(
+            footer, text="Copy Writeup",
+            command=lambda: self.copy_writeup(challenge.get("writeup", ""), viewer)
+        ).pack(side="right")
+        ttk.Button(
+            footer, text="Close", command=viewer.destroy
+        ).pack(side="right", padx=(0, 8))
+
+    def copy_writeup(self, content, parent):
+        """Copy writeup text to the system clipboard."""
+        parent.clipboard_clear()
+        parent.clipboard_append(content)
+        self.status.config(text="Writeup copied to clipboard.")
 
     def add_challenge(self):
         self.challenge_form("Add Challenge")
@@ -1137,7 +1208,9 @@ class CTFManager:
         dialog.title(title)
         dialog.transient(self.root)
         dialog.grab_set()
-        dialog.resizable(False, False)
+        dialog.resizable(True, True)
+        dialog.geometry("620x760")
+        dialog.minsize(560, 650)
 
         frame = ttk.Frame(dialog, padding=18)
         frame.pack(fill="both", expand=True)
@@ -1327,8 +1400,36 @@ class CTFManager:
         ttk.Label(frame, text="Writeup / notes").grid(
             row=11, column=0, sticky="nw", pady=6
         )
-        writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
-        writeup_text.grid(row=11, column=1, pady=6)
+        writeup_area = ttk.Frame(frame)
+        writeup_area.grid(row=11, column=1, sticky="nsew", pady=6)
+        writeup_text = tk.Text(
+            writeup_area, width=42, height=12, wrap="word",
+            undo=True, maxundo=-1
+        )
+        writeup_scroll = ttk.Scrollbar(
+            writeup_area, orient="vertical", command=writeup_text.yview
+        )
+        writeup_text.configure(yscrollcommand=writeup_scroll.set)
+        writeup_text.pack(side="left", fill="both", expand=True)
+        writeup_scroll.pack(side="right", fill="y")
+
+        def insert_writeup_template():
+            if writeup_text.get("1.0", "end").strip():
+                return
+            template = (
+                "## Summary\n\n"
+                "## Enumeration\n\n"
+                "## Exploitation\n\n"
+                "## Flag\n\n"
+                "## Lessons Learned\n"
+            )
+            writeup_text.insert("1.0", template)
+            writeup_text.focus_set()
+
+        ttk.Button(
+            writeup_area, text="Insert writeup template",
+            command=insert_writeup_template
+        ).pack(anchor="w", pady=(5, 0))
 
         new_challenge_id = uuid.uuid4().hex
         if existing:
