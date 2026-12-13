@@ -285,12 +285,37 @@ class CTFManager:
             value.pack()
             self.performance_values[key] = value
 
-        self.rank_history = tk.Text(
-            performance_frame, height=5, wrap="word",
-            font=("Segoe UI", 9), state="disabled",
-            relief="flat", background=self.root.cget("background")
+        leaderboard_frame = ttk.LabelFrame(
+            performance_frame, text="Competition leaderboard", padding=6
         )
-        self.rank_history.pack(fill="x", pady=(8, 0))
+        leaderboard_frame.pack(fill="both", expand=True, pady=(10, 0))
+
+        leaderboard_columns = ("rank", "competition", "status", "teams", "solved", "points")
+        self.leaderboard = ttk.Treeview(
+            leaderboard_frame, columns=leaderboard_columns, show="headings", height=5
+        )
+        headings = {
+            "rank": ("Rank", 65), "competition": ("Competition", 210),
+            "status": ("Status", 100), "teams": ("Teams", 75),
+            "solved": ("Solved", 75), "points": ("Points", 80)
+        }
+        for column, (label, width) in headings.items():
+            self.leaderboard.heading(
+                column, text=label,
+                command=lambda col=column: self.sort_leaderboard(col)
+            )
+            self.leaderboard.column(
+                column, width=width,
+                anchor="center" if column != "competition" else "w"
+            )
+        leaderboard_scroll = ttk.Scrollbar(
+            leaderboard_frame, orient="vertical", command=self.leaderboard.yview
+        )
+        self.leaderboard.configure(yscrollcommand=leaderboard_scroll.set)
+        self.leaderboard.pack(side="left", fill="both", expand=True)
+        leaderboard_scroll.pack(side="right", fill="y")
+        self.leaderboard_sort_column = "rank"
+        self.leaderboard_sort_reverse = False
 
         analytics_frame = ttk.LabelFrame(
             self.dashboard_tab, text="Challenge analytics", padding=10
@@ -363,22 +388,61 @@ class CTFManager:
             text=f"{average_rank:.1f}" if average_rank is not None else "—"
         )
 
-        self.rank_history.config(state="normal")
-        self.rank_history.delete("1.0", tk.END)
-        if ranked_competitions:
-            for competition, rank in ranked_competitions:
-                total_teams = competition.get("total_teams")
-                team_text = f" / {total_teams} teams" if total_teams not in ("", None) else ""
-                self.rank_history.insert(
-                    tk.END,
-                    f"{competition.get('name', 'Unnamed competition')}: "
-                    f"Rank {rank}{team_text}\\n"
-                )
+        self.leaderboard.delete(*self.leaderboard.get_children())
+        leaderboard_rows = []
+        for competition in self.data["competitions"]:
+            rank = competition.get("final_rank")
+            if rank in ("", None):
+                continue
+            try:
+                rank_number = int(rank)
+            except (TypeError, ValueError):
+                continue
+            leaderboard_rows.append((
+                rank_number,
+                competition.get("name", "Unnamed competition"),
+                competition.get("status", "Planned"),
+                competition.get("total_teams") or "—",
+                competition.get("solved_count") or "—",
+                competition.get("total_points") or "—"
+            ))
+
+        leaderboard_rows.sort(key=lambda row: (row[0], str(row[1]).lower()))
+        for row in leaderboard_rows:
+            self.leaderboard.insert("", tk.END, values=row)
+
+    def sort_leaderboard(self, column):
+        """Sort the leaderboard by the selected column."""
+        columns = {
+            "rank": 0, "competition": 1, "status": 2,
+            "teams": 3, "solved": 4, "points": 5
+        }
+        index = columns[column]
+        rows = [
+            self.leaderboard.item(item_id, "values")
+            for item_id in self.leaderboard.get_children()
+        ]
+
+        def sort_value(row):
+            value = row[index]
+            if column in ("rank", "teams", "solved", "points"):
+                try:
+                    return (0, float(value))
+                except (TypeError, ValueError):
+                    return (1, 0)
+            return (0, str(value).lower())
+
+        if self.leaderboard_sort_column == column:
+            reverse = not self.leaderboard_sort_reverse
         else:
-            self.rank_history.insert(
-                "1.0", "No competition rankings recorded yet."
-            )
-        self.rank_history.config(state="disabled")
+            reverse = column == "points"
+        rows.sort(key=sort_value, reverse=reverse)
+        self.leaderboard_sort_column = column
+        self.leaderboard_sort_reverse = reverse
+
+        self.leaderboard.delete(*self.leaderboard.get_children())
+        for row in rows:
+            self.leaderboard.insert("", tk.END, values=row)
 
         categories = {}
         progress_counts = {}
