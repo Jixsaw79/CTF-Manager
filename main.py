@@ -580,7 +580,7 @@ class CTFManager:
 
     def create_dashboard_tab(self):
         """Create a scrollable statistics dashboard."""
-        scroll_host = ttk.Frame(self.dashboard_content)
+        scroll_host = ttk.Frame(self.dashboard_tab)
         scroll_host.pack(fill="both", expand=True)
         self.dashboard_canvas = tk.Canvas(
             scroll_host, highlightthickness=0, bd=0,
