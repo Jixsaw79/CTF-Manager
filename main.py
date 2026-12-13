@@ -1718,6 +1718,11 @@ class CTFManager:
         ).pack(side="left", padx=8)
 
         ttk.Button(
+            toolbar, text="Recommended Challenges",
+            command=self.show_challenge_recommendations
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Start Challenge Timer",
             command=self.start_challenge_timer
         ).pack(side="left", padx=8)
@@ -2143,17 +2148,166 @@ class CTFManager:
 
 
 
-    def open_challenge_workspace(self):
-        """Open a focused workspace for the selected challenge."""
-        selected = self.challenge_list.selection()
-        if not selected:
-            messagebox.showinfo(
-                "Select a challenge",
-                "Choose a challenge before opening its workspace."
-            )
-            return
+    def show_challenge_recommendations(self):
+        """Rank unsolved challenges using category performance and challenge metadata."""
+        challenges = self.data.get("challenges", [])
 
-        challenge = self.visible_challenges[int(selected[0])]
+        def is_solved(challenge):
+            return (
+                challenge.get("progress") == "Solved"
+                or bool(challenge.get("flag", "").strip())
+            )
+
+        category_stats = {}
+        for item in challenges:
+            category = item.get("category", "").strip() or "Uncategorised"
+            stats = category_stats.setdefault(category, {"total": 0, "solved": 0})
+            stats["total"] += 1
+            if is_solved(item):
+                stats["solved"] += 1
+
+        recommendations = []
+        for index, challenge in enumerate(challenges):
+            if is_solved(challenge):
+                continue
+
+            category = challenge.get("category", "").strip() or "Uncategorised"
+            stats = category_stats.get(category, {"total": 0, "solved": 0})
+            success_rate = (
+                stats["solved"] / stats["total"] if stats["total"] else 0
+            )
+            category_gap_score = (1 - success_rate) * 50
+            priority_score = {
+                "High": 20, "Normal": 10, "Low": 0
+            }.get(challenge.get("priority", "Normal"), 10)
+            difficulty_score = {
+                "Easy": 15, "Medium": 10, "Hard": 5, "Insane": 0
+            }.get(challenge.get("difficulty", "Medium"), 10)
+            try:
+                points_score = min(max(int(challenge.get("points", 0)), 0) / 10, 10)
+            except (TypeError, ValueError):
+                points_score = 0
+
+            score = category_gap_score + priority_score + difficulty_score + points_score
+            reasons = []
+            if stats["total"] >= 2 and success_rate < 0.5:
+                reasons.append("weak category")
+            if challenge.get("priority") == "High":
+                reasons.append("high priority")
+            if challenge.get("difficulty", "Medium") in ("Easy", "Medium"):
+                reasons.append("accessible difficulty")
+            if not reasons:
+                reasons.append("good next practice option")
+
+            recommendations.append({
+                "index": index,
+                "challenge": challenge,
+                "score": score,
+                "reason": ", ".join(reasons)
+            })
+
+        recommendations.sort(
+            key=lambda item: (
+                -item["score"],
+                item["challenge"].get("name", "").casefold()
+            )
+        )
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Recommended Challenges")
+        dialog.geometry("850x480")
+        dialog.minsize(650, 350)
+        dialog.transient(self.root)
+
+        frame = ttk.Frame(dialog, padding=14)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame,
+            text="Your next challenges",
+            font=("Segoe UI", 15, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text="Recommendations prioritize weaker categories, high priority, "
+                 "manageable difficulty, and useful point values.",
+            wraplength=790
+        ).pack(anchor="w", pady=(3, 10))
+
+        columns = ("name", "category", "difficulty", "priority", "points", "reason")
+        table = ttk.Treeview(
+            frame, columns=columns, show="headings", selectmode="browse"
+        )
+        headings = {
+            "name": ("Challenge", 180),
+            "category": ("Category", 105),
+            "difficulty": ("Difficulty", 85),
+            "priority": ("Priority", 75),
+            "points": ("Points", 65),
+            "reason": ("Why recommended", 240)
+        }
+        for column, (heading, width) in headings.items():
+            table.heading(column, text=heading)
+            table.column(
+                column, width=width,
+                anchor="w" if column in ("name", "category", "reason") else "center"
+            )
+
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        table.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+
+        for item in recommendations:
+            challenge = item["challenge"]
+            table.insert(
+                "", tk.END, iid=str(item["index"]),
+                values=(
+                    challenge.get("name", "Unnamed challenge"),
+                    challenge.get("category", "Uncategorised"),
+                    challenge.get("difficulty", "Medium"),
+                    challenge.get("priority", "Normal"),
+                    challenge.get("points", 0),
+                    item["reason"]
+                )
+            )
+
+        if recommendations:
+            table.selection_set(str(recommendations[0]["index"]))
+        else:
+            ttk.Label(
+                frame, text="No unsolved challenges. Everything is marked solved!"
+            ).pack(anchor="w", pady=12)
+
+        def open_selected_recommendation():
+            selected = table.selection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select a challenge",
+                    "Choose a recommended challenge first.",
+                    parent=dialog
+                )
+                return
+            index = int(selected[0])
+            dialog.destroy()
+            self.open_challenge_workspace(self.data["challenges"][index])
+
+        ttk.Button(
+            frame, text="Open Selected Workspace",
+            command=open_selected_recommendation
+        ).pack(anchor="e", pady=(10, 0))
+
+    def open_challenge_workspace(self, challenge=None):
+        """Open a focused workspace for the selected challenge."""
+        if challenge is None:
+            selected = self.challenge_list.selection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select a challenge",
+                    "Choose a challenge before opening its workspace."
+                )
+                return
+
+            challenge = self.visible_challenges[int(selected[0])]
         dialog = tk.Toplevel(self.root)
         dialog.title(f"Workspace — {challenge.get('name', 'Challenge')}")
         dialog.geometry("820x700")
