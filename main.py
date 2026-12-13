@@ -2185,7 +2185,10 @@ class CTFManager:
                 visible.append(item)
 
             for index, item in enumerate(visible):
-                original_index = self.data["challenges"].index(item)
+                original_index = next(
+                    index for index, original in enumerate(self.data["challenges"])
+                    if original is item
+                )
                 table.insert(
                     "", tk.END, iid=str(original_index),
                     values=(
