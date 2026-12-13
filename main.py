@@ -96,26 +96,50 @@ class CTFManager:
         self.root.title("CTF Manager")
         self.root.geometry("1120x740")
         self.root.minsize(900, 600)
-        self.configure_styles()
-
         self.data = load_data()
+        self.data.setdefault("settings", {"theme": "Light"})
+        self.data["settings"].setdefault("theme", "Light")
+        self.configure_styles()
         self.create_interface()
         self.refresh_lists()
 
     def configure_styles(self):
-        """Apply a consistent, modern theme to the desktop interface."""
+        """Apply the selected Light or Dark color palette."""
         style = ttk.Style(self.root)
         try:
             style.theme_use("clam")
         except tk.TclError:
             pass
 
-        background = "#f3f5f9"
-        surface = "#ffffff"
-        foreground = "#172033"
-        muted = "#64748b"
-        accent = "#3157d5"
-        border = "#dce2ec"
+        palettes = {
+            "Light": {
+                "background": "#f3f5f9", "surface": "#ffffff",
+                "foreground": "#172033", "muted": "#64748b",
+                "accent": "#3157d5", "border": "#dce2ec",
+                "hover": "#e8edff", "pressed": "#dce5ff",
+                "tab": "#e8ecf4", "selected": "#dce5ff",
+                "bar": "#e5e7eb", "chart": "#3b82f6"
+            },
+            "Dark": {
+                "background": "#151923", "surface": "#202735",
+                "foreground": "#e7edf7", "muted": "#a0aec0",
+                "accent": "#7c9cff", "border": "#39465a",
+                "hover": "#303d54", "pressed": "#3b4b68",
+                "tab": "#293345", "selected": "#3b4b68",
+                "bar": "#39465a", "chart": "#7c9cff"
+            }
+        }
+        self.colors = palettes.get(
+            self.data.get("settings", {}).get("theme", "Light"),
+            palettes["Light"]
+        )
+        colors = self.colors
+        background = colors["background"]
+        surface = colors["surface"]
+        foreground = colors["foreground"]
+        muted = colors["muted"]
+        accent = colors["accent"]
+        border = colors["border"]
 
         self.root.configure(background=background)
         self.root.option_add("*Font", ("Segoe UI", 10))
@@ -135,7 +159,7 @@ class CTFManager:
         )
         style.map(
             "TButton",
-            background=[("active", "#e8edff"), ("pressed", "#dce5ff")],
+            background=[("active", colors["hover"]), ("pressed", colors["pressed"])],
             foreground=[("disabled", muted)]
         )
         style.configure(
@@ -145,7 +169,7 @@ class CTFManager:
         )
         style.map(
             "Accent.TButton",
-            background=[("active", "#2446b5"), ("pressed", "#1d3b9b")],
+            background=[("active", accent), ("pressed", accent)],
             foreground=[("active", "#ffffff")]
         )
         style.configure(
@@ -154,7 +178,7 @@ class CTFManager:
         )
         style.configure(
             "TNotebook.Tab", padding=(18, 10),
-            background="#e8ecf4", foreground=muted
+            background=colors["tab"], foreground=muted
         )
         style.map(
             "TNotebook.Tab",
@@ -177,6 +201,11 @@ class CTFManager:
             "TCombobox", padding=6, fieldbackground=surface,
             foreground=foreground
         )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", surface)],
+            foreground=[("readonly", foreground)]
+        )
         style.configure(
             "Treeview", rowheight=28, background=surface,
             fieldbackground=surface, foreground=foreground,
@@ -184,14 +213,42 @@ class CTFManager:
         )
         style.configure(
             "Treeview.Heading", padding=8,
-            background="#e8ecf4", foreground=foreground,
+            background=colors["tab"], foreground=foreground,
             font=("Segoe UI", 9, "bold")
         )
         style.map(
             "Treeview",
-            background=[("selected", "#dce5ff")],
+            background=[("selected", colors["selected"])],
             foreground=[("selected", foreground)]
         )
+        style.configure(
+            "TProgressbar", troughcolor=colors["tab"],
+            background=accent, bordercolor=border
+        )
+
+        # Update classic Tk widgets that do not use ttk styles.
+        for widget in self._walk_widgets(self.root):
+            try:
+                if isinstance(widget, (tk.Listbox, tk.Text)):
+                    widget.configure(
+                        background=surface, foreground=foreground,
+                        insertbackground=foreground,
+                        selectbackground=accent, selectforeground="#ffffff"
+                    )
+                elif isinstance(widget, tk.Canvas):
+                    widget.configure(background=background)
+            except tk.TclError:
+                pass
+
+        if hasattr(self, "analytics_canvases"):
+            for key in self.analytics_canvases:
+                self.draw_analytics_chart(key)
+
+    def _walk_widgets(self, parent):
+        """Yield every child widget recursively."""
+        for child in parent.winfo_children():
+            yield child
+            yield from self._walk_widgets(child)
 
     def create_interface(self):
         header = ttk.Frame(self.root, padding=(20, 18))
@@ -250,8 +307,50 @@ class CTFManager:
             font=("Segoe UI", 18, "bold")
         ).pack(anchor="w")
         ttk.Label(
-            outer, text="Version 4.1  |  Python desktop application"
+            outer, text="Version 4.2  |  Python desktop application"
         ).pack(anchor="w", pady=(3, 16))
+
+        appearance = ttk.LabelFrame(outer, text="Appearance", padding=12)
+        appearance.pack(fill="x", pady=(0, 12))
+        ttk.Label(
+            appearance, text="Choose the application theme:"
+        ).pack(side="left")
+        theme_var = tk.StringVar(
+            value=self.data.get("settings", {}).get("theme", "Light")
+        )
+        theme_combo = ttk.Combobox(
+            appearance, textvariable=theme_var,
+            values=["Light", "Dark"], state="readonly", width=12
+        )
+        theme_combo.pack(side="right")
+
+        def save_theme():
+            selected_theme = theme_var.get()
+            if selected_theme not in ("Light", "Dark"):
+                return
+            old_theme = self.data.get("settings", {}).get("theme", "Light")
+            self.data.setdefault("settings", {})["theme"] = selected_theme
+            try:
+                save_data(self.data)
+            except OSError as error:
+                self.data["settings"]["theme"] = old_theme
+                messagebox.showerror(
+                    "Theme error", f"Could not save your theme preference:\\n{error}",
+                    parent=dialog
+                )
+                theme_var.set(old_theme)
+                return
+            self.configure_styles()
+            self.status.config(text=f"Theme changed to {selected_theme}")
+            messagebox.showinfo(
+                "Appearance updated",
+                "Your theme preference has been saved.",
+                parent=dialog
+            )
+
+        ttk.Button(
+            appearance, text="Apply Theme", command=save_theme
+        ).pack(side="right", padx=(8, 10))
 
         storage = ttk.LabelFrame(outer, text="Local storage", padding=12)
         storage.pack(fill="x", pady=(0, 12))
@@ -915,12 +1014,15 @@ class CTFManager:
     def draw_analytics_chart(self, chart_key):
         """Draw a compact horizontal bar chart on a Tkinter Canvas."""
         canvas = self.analytics_canvases[chart_key]
+        colors = getattr(self, "colors", {})
+        canvas.configure(background=colors.get("background", "#f3f5f9"))
         canvas.delete("all")
         values = self.analytics_data.get(chart_key, {})
         if not values:
             canvas.create_text(
                 12, 35, anchor="w", text="No challenge data yet.",
-                font=("Segoe UI", 9)
+                font=("Segoe UI", 9),
+                fill=colors.get("foreground", "#172033")
             )
             return
 
@@ -948,21 +1050,23 @@ class CTFManager:
             display_name = name if len(name) <= 15 else name[:13] + "…"
             canvas.create_text(
                 3, y + 7, anchor="w", text=display_name,
-                font=("Segoe UI", 8)
+                font=("Segoe UI", 8),
+                fill=colors.get("foreground", "#172033")
             )
             filled = (count / maximum) * bar_width if maximum else 0
             canvas.create_rectangle(
                 bar_left, y, bar_left + bar_width, y + 14,
-                fill="#e5e7eb", outline=""
+                fill=colors.get("bar", "#e5e7eb"), outline=""
             )
             if filled > 0:
                 canvas.create_rectangle(
                     bar_left, y, bar_left + filled, y + 14,
-                    fill="#3b82f6", outline=""
+                    fill=colors.get("chart", "#3b82f6"), outline=""
                 )
             canvas.create_text(
                 width - 4, y + 7, anchor="e", text=str(count),
-                font=("Segoe UI", 8, "bold")
+                font=("Segoe UI", 8, "bold"),
+                fill=colors.get("foreground", "#172033")
             )
 
     def manage_categories(self):
