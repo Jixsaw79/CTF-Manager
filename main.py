@@ -171,8 +171,16 @@ class CTFManager:
     def __init__(self, root):
         self.root = root
         self.root.title("CTF Manager")
-        self.root.geometry("1280x860")
-        self.root.minsize(1040, 700)
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        window_width = min(1440, max(1000, screen_width - 80))
+        window_height = min(960, max(640, screen_height - 100))
+        window_x = max(0, (screen_width - window_width) // 2)
+        window_y = max(0, (screen_height - window_height) // 2)
+        self.root.geometry(
+            f"{window_width}x{window_height}+{window_x}+{window_y}"
+        )
+        self.root.minsize(min(1000, window_width), min(640, window_height))
         self.root.configure(background="#f3f5f9")
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.data = load_data()
@@ -276,6 +284,13 @@ class CTFManager:
                         foreground=c["muted"], bordercolor=c["background"])
         style.map("Quiet.TButton", background=[("active", c["hover"])],
                   foreground=[("active", c["foreground"])])
+        style.configure("Compact.TButton", padding=(9, 6), font=("Segoe UI", 9))
+        style.configure("Primary.TButton", padding=(14, 8), background=c["accent"],
+                        foreground="#ffffff", bordercolor=c["accent"],
+                        font=("Segoe UI", 10, "bold"))
+        style.map("Primary.TButton",
+                  background=[("pressed", c["accent_hover"]), ("active", c["accent_hover"])],
+                  foreground=[("disabled", c["muted"])])
 
         style.configure("TNotebook", background=c["background"], borderwidth=0,
                         tabmargins=(3, 8, 3, 0))
@@ -355,6 +370,17 @@ class CTFManager:
 
         if hasattr(self, "calendar_day_labels"):
             self.refresh_practice_calendar()
+        if hasattr(self, "tools_menu"):
+            try:
+                self.tools_menu.configure(
+                    background=c["surface"], foreground=c["foreground"],
+                    activebackground=c["accent"], activeforeground="#ffffff",
+                    disabledforeground=c["muted"], borderwidth=0,
+                    relief="flat", activeborderwidth=0
+                )
+            except tk.TclError:
+                pass
+
         if hasattr(self, "analytics_canvases"):
             for key in self.analytics_canvases:
                 self.draw_analytics_chart(key)
@@ -390,7 +416,15 @@ class CTFManager:
         ).pack(side="right", anchor="center")
 
         notebook = ttk.Notebook(self.root)
+        self.main_notebook = notebook
         notebook.pack(fill="both", expand=True, padx=24, pady=(0, 14))
+        self.root.bind_all(
+            "<MouseWheel>",
+            lambda event: self.dashboard_canvas.yview_scroll(
+                int(-event.delta / 120), "units"
+            ) if hasattr(self, "dashboard_canvas")
+            and self.main_notebook.select() == str(self.dashboard_tab) else None
+        )
 
         self.dashboard_tab = ttk.Frame(notebook, padding=15)
         self.competition_tab = ttk.Frame(notebook, padding=15)
@@ -545,8 +579,44 @@ class CTFManager:
             )
 
     def create_dashboard_tab(self):
-        """Create the statistics dashboard."""
-        heading = ttk.Frame(self.dashboard_tab)
+        """Create a scrollable statistics dashboard."""
+        scroll_host = ttk.Frame(self.dashboard_content)
+        scroll_host.pack(fill="both", expand=True)
+        self.dashboard_canvas = tk.Canvas(
+            scroll_host, highlightthickness=0, bd=0,
+            background=self.colors["background"]
+        )
+        dashboard_scroll = ttk.Scrollbar(
+            scroll_host, orient="vertical",
+            command=self.dashboard_canvas.yview
+        )
+        self.dashboard_canvas.configure(yscrollcommand=dashboard_scroll.set)
+        dashboard_scroll.pack(side="right", fill="y")
+        self.dashboard_canvas.pack(side="left", fill="both", expand=True)
+
+        self.dashboard_content = ttk.Frame(self.dashboard_canvas, padding=15)
+        self.dashboard_window = self.dashboard_canvas.create_window(
+            (0, 0), window=self.dashboard_content, anchor="nw"
+        )
+
+        def update_dashboard_scroll_region(event=None):
+            self.dashboard_canvas.configure(
+                scrollregion=self.dashboard_canvas.bbox("all")
+            )
+
+        def resize_dashboard_content(event):
+            self.dashboard_canvas.itemconfigure(
+                self.dashboard_window, width=event.width
+            )
+
+        self.dashboard_content.bind(
+            "<Configure>", update_dashboard_scroll_region
+        )
+        self.dashboard_canvas.bind(
+            "<Configure>", resize_dashboard_content
+        )
+
+        heading = ttk.Frame(self.dashboard_content)
         heading.pack(fill="x", pady=(0, 14))
 
         ttk.Label(
@@ -577,7 +647,7 @@ class CTFManager:
             command=self.export_report
         ).pack(side="right", padx=(8, 0))
 
-        cards = ttk.Frame(self.dashboard_tab)
+        cards = ttk.Frame(self.dashboard_content)
         cards.pack(fill="x")
 
         self.stat_values = {}
@@ -601,7 +671,7 @@ class CTFManager:
 
 
         goals_frame = ttk.LabelFrame(
-            self.dashboard_tab, text="Study goals", padding=12
+            self.dashboard_content, text="Study goals", padding=12
         )
         goals_frame.pack(fill="x", pady=(14, 0))
 
@@ -634,7 +704,7 @@ class CTFManager:
         self.weekly_goal_bar.pack(fill="x")
 
         challenge_insights = ttk.LabelFrame(
-            self.dashboard_tab, text="Personal challenge performance", padding=10
+            self.dashboard_content, text="Personal challenge performance", padding=10
         )
         challenge_insights.pack(fill="x", pady=(14, 0))
 
@@ -708,7 +778,7 @@ class CTFManager:
             self.intelligence_values[key] = value
 
         performance_frame = ttk.LabelFrame(
-            self.dashboard_tab, text="Competition performance", padding=12
+            self.dashboard_content, text="Competition performance", padding=12
         )
         performance_frame.pack(fill="x", pady=(14, 0))
 
@@ -765,7 +835,7 @@ class CTFManager:
         self.leaderboard_sort_reverse = False
 
         analytics_frame = ttk.LabelFrame(
-            self.dashboard_tab, text="Challenge analytics", padding=10
+            self.dashboard_content, text="Challenge analytics", padding=10
         )
         analytics_frame.pack(fill="both", expand=True, pady=(18, 0))
 
@@ -2137,82 +2207,68 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
 
     def create_challenge_tab(self):
         toolbar = ttk.Frame(self.challenge_tab)
-        toolbar.pack(fill="x", pady=(0, 12))
+        toolbar.pack(fill="x", pady=(0, 10))
+
+        primary_actions = ttk.Frame(toolbar)
+        primary_actions.pack(fill="x")
 
         ttk.Button(
-            toolbar, text="Add Challenge",
-            command=self.add_challenge
+            primary_actions, text="＋  Add Challenge",
+            style="Primary.TButton", command=self.add_challenge
         ).pack(side="left")
-
         ttk.Button(
-            toolbar, text="Add from Template",
-            command=self.choose_challenge_template
-        ).pack(side="left", padx=8)
-
+            primary_actions, text="Add from Template",
+            style="Compact.TButton", command=self.choose_challenge_template
+        ).pack(side="left", padx=(7, 0))
         ttk.Button(
-            toolbar, text="Edit Selected",
-            command=self.edit_challenge
-        ).pack(side="left", padx=8)
-
+            primary_actions, text="Edit Selected",
+            style="Compact.TButton", command=self.edit_challenge
+        ).pack(side="left", padx=(7, 0))
         ttk.Button(
-            toolbar, text="Toggle Favorite",
-            command=self.toggle_selected_favorite
-        ).pack(side="left", padx=8)
-
+            primary_actions, text="Toggle Favorite",
+            style="Compact.TButton", command=self.toggle_selected_favorite
+        ).pack(side="left", padx=(7, 0))
         ttk.Button(
-            toolbar, text="Archive / Restore",
-            command=self.toggle_selected_archive
-        ).pack(side="left", padx=8)
-
+            primary_actions, text="Archive / Restore",
+            style="Compact.TButton", command=self.toggle_selected_archive
+        ).pack(side="left", padx=(7, 0))
         ttk.Button(
-            toolbar, text="Delete Selected",
-            command=self.delete_challenge
-        ).pack(side="left")
+            primary_actions, text="Delete",
+            style="Danger.TButton", command=self.delete_challenge
+        ).pack(side="left", padx=(7, 0))
 
-        ttk.Button(
-            toolbar, text="Flag Vault",
-            command=self.open_flag_vault
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Open Workspace",
-            command=self.open_challenge_workspace
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Recommended Challenges",
-            command=self.show_challenge_recommendations
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Start Challenge Timer",
-            command=self.start_challenge_timer
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Import CSV",
-            command=self.import_challenges_csv
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Manage Categories",
-            command=self.manage_categories
-        ).pack(side="left")
-
-        ttk.Button(
-            toolbar, text="Manage Collections",
-            command=self.manage_collections
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Learning Paths",
-            command=self.manage_learning_paths
-        ).pack(side="left", padx=8)
-
-        ttk.Button(
-            toolbar, text="Review Tracker",
-            command=self.open_review_tracker
-        ).pack(side="left", padx=8)
+        tools_button = ttk.Menubutton(
+            primary_actions, text="More Tools  ▾",
+            style="Compact.TButton"
+        )
+        tools_button.pack(side="right")
+        self.tools_menu = tk.Menu(
+            tools_button, tearoff=0,
+            background=self.colors["surface"],
+            foreground=self.colors["foreground"],
+            activebackground=self.colors["accent"],
+            activeforeground="#ffffff",
+            disabledforeground=self.colors["muted"],
+            borderwidth=0, relief="flat"
+        )
+        tools_button.configure(menu=self.tools_menu)
+        tool_items = [
+            ("Flag Vault", self.open_flag_vault),
+            ("Open Challenge Workspace", self.open_challenge_workspace),
+            ("Recommended Challenges", self.show_challenge_recommendations),
+            ("Start Challenge Timer", self.start_challenge_timer),
+            None,
+            ("Import Challenges from CSV", self.import_challenges_csv),
+            ("Manage Categories", self.manage_categories),
+            ("Manage Collections", self.manage_collections),
+            ("Learning Paths", self.manage_learning_paths),
+            ("Review Tracker", self.open_review_tracker)
+        ]
+        for item in tool_items:
+            if item is None:
+                self.tools_menu.add_separator()
+            else:
+                self.tools_menu.add_command(label=item[0], command=item[1])
 
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
@@ -2228,87 +2284,76 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             command=self.clear_challenge_filters
         ).pack(side="left")
 
-        filter_frame = ttk.Frame(self.challenge_tab)
-        filter_frame.pack(fill="x", pady=(0, 8))
+        filter_frame = ttk.LabelFrame(
+            self.challenge_tab, text="Filters and sorting", padding=(10, 7)
+        )
+        filter_frame.pack(fill="x", pady=(0, 9))
+        filter_frame.columnconfigure(1, weight=1)
+        filter_frame.columnconfigure(3, weight=1)
+        filter_frame.columnconfigure(5, weight=1)
+        filter_frame.columnconfigure(7, weight=1)
 
-        ttk.Label(filter_frame, text="Favorites:").pack(side="left")
+        def add_filter(label, variable, values, width, row, column):
+            ttk.Label(filter_frame, text=label).grid(
+                row=row, column=column, sticky="w", padx=(5, 4), pady=4
+            )
+            combo = ttk.Combobox(
+                filter_frame, textvariable=variable, values=values,
+                state="readonly", width=width
+            )
+            combo.grid(
+                row=row, column=column + 1, sticky="ew",
+                padx=(0, 9), pady=4
+            )
+            combo.bind("<<ComboboxSelected>>", self.filter_challenges)
+            return combo
+
         self.challenge_favorite_filter = tk.StringVar(value="All")
-        favorite_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_favorite_filter,
-            values=["All", "Favorites", "Not favorites"],
-            state="readonly", width=13
+        add_filter(
+            "Favorites", self.challenge_favorite_filter,
+            ["All", "Favorites", "Not favorites"], 13, 0, 0
         )
-        favorite_combo.pack(side="left", padx=(6, 16))
-        favorite_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
-        ttk.Label(filter_frame, text="Archive:").pack(side="left")
         self.challenge_archive_filter = tk.StringVar(value="Active")
-        archive_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_archive_filter,
-            values=["Active", "Archived", "All"],
-            state="readonly", width=11
+        add_filter(
+            "Archive", self.challenge_archive_filter,
+            ["Active", "Archived", "All"], 11, 0, 2
         )
-        archive_combo.pack(side="left", padx=(6, 16))
-        archive_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
-        ttk.Label(filter_frame, text="Collection:").pack(side="left")
         self.challenge_collection_filter = tk.StringVar(value="All collections")
-        collection_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_collection_filter,
-            values=["All collections"], state="readonly", width=18
+        self.challenge_collection_filter_combo = add_filter(
+            "Collection", self.challenge_collection_filter,
+            ["All collections"], 18, 0, 4
         )
-        collection_combo.pack(side="left", padx=(6, 16))
-        self.challenge_collection_filter_combo = collection_combo
-        collection_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
-        ttk.Label(filter_frame, text="Flag:").pack(side="left")
         self.challenge_status_filter = tk.StringVar(value="All")
-        status_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_status_filter,
-            values=["All", "Solved", "Unsolved"],
-            state="readonly", width=12
-        )
-        status_combo.pack(side="left", padx=(6, 16))
-        status_combo.bind(
-            "<<ComboboxSelected>>", self.filter_challenges
+        add_filter(
+            "Flag", self.challenge_status_filter,
+            ["All", "Solved", "Unsolved"], 12, 0, 6
         )
 
-        ttk.Label(filter_frame, text="Progress:").pack(side="left")
         self.challenge_progress_filter = tk.StringVar(value="All progress")
-        progress_filter_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_progress_filter,
-            values=["All progress", "Not Started", "In Progress", "Stuck", "Solved"],
-            state="readonly", width=15
-        )
-        progress_filter_combo.pack(side="left", padx=(6, 12))
-        progress_filter_combo.bind(
-            "<<ComboboxSelected>>", self.filter_challenges
+        add_filter(
+            "Progress", self.challenge_progress_filter,
+            ["All progress", "Not Started", "In Progress", "Stuck", "Solved"],
+            15, 1, 0
         )
 
-        ttk.Label(filter_frame, text="Category:").pack(side="left")
         self.challenge_category_filter = tk.StringVar(value="All categories")
-        self.category_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_category_filter,
-            values=["All categories"], state="readonly", width=20
-        )
-        self.category_combo.pack(side="left", padx=6)
-        self.category_combo.bind(
-            "<<ComboboxSelected>>", self.filter_challenges
+        self.category_combo = add_filter(
+            "Category", self.challenge_category_filter,
+            ["All categories"], 20, 1, 2
         )
 
-        ttk.Label(filter_frame, text="Sort by:").pack(side="left", padx=(12, 0))
         self.challenge_sort = tk.StringVar(value="Default")
-        sort_combo = ttk.Combobox(
-            filter_frame, textvariable=self.challenge_sort,
-            values=[
+        add_filter(
+            "Sort by", self.challenge_sort,
+            [
                 "Default", "Name (A-Z)", "Points (High-Low)",
                 "Points (Low-High)", "Difficulty (Hardest)",
                 "Priority (High-Low)", "Unsolved First", "Solved First"
-            ],
-            state="readonly", width=21
+            ], 21, 1, 4
         )
-        sort_combo.pack(side="left", padx=6)
-        sort_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
         self.challenge_search.trace_add(
             "write", self.filter_challenges
@@ -2336,13 +2381,20 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 column, width=width, minwidth=55,
                 anchor="w" if column in ("name", "category", "competition", "progress") else "center"
             )
-        self.challenge_list.pack(side="left", fill="both", expand=True)
+        self.challenge_list.pack(side="top", fill="both", expand=True)
 
-        scrollbar = ttk.Scrollbar(
+        challenge_y_scroll = ttk.Scrollbar(
             list_frame, orient="vertical", command=self.challenge_list.yview
         )
-        scrollbar.pack(side="right", fill="y")
-        self.challenge_list.configure(yscrollcommand=scrollbar.set)
+        challenge_y_scroll.pack(side="right", fill="y")
+        challenge_x_scroll = ttk.Scrollbar(
+            list_frame, orient="horizontal", command=self.challenge_list.xview
+        )
+        challenge_x_scroll.pack(side="bottom", fill="x")
+        self.challenge_list.configure(
+            yscrollcommand=challenge_y_scroll.set,
+            xscrollcommand=challenge_x_scroll.set
+        )
         self.challenge_list.bind("<<TreeviewSelect>>", self.show_challenge_details)
 
         details_frame = ttk.LabelFrame(
