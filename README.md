@@ -95,9 +95,14 @@ You can also build it automatically from GitHub: open the repository's **Actions
 
 **Important:** Keep the EXE in a folder where you have write permission. The app stores `ctf_data.json`, `backups/`, and `attachments/` beside the EXE. Keep these items together when moving the application to another computer. Back up this folder regularly.
 
-## Planned features
+## Automated checks
 
+Run the project's standard-library test suite with:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Project status
 
-Early development — Version 4.0.
+Version 4.8 — feature-complete for the current project scope. Continue testing the desktop interface on the target Windows machine, especially file operations and screen-size behavior.
