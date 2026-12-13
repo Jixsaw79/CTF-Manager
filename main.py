@@ -1013,6 +1013,24 @@ class CTFManager:
                 )
             refresh_attachments()
 
+        def open_attachment():
+            selected = attachment_list.curselection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select an attachment", "Choose an attachment to open.",
+                    parent=dialog
+                )
+                return
+            attachment_path = Path(attachment_paths[selected[0]]).resolve()
+            if not attachment_path.is_file():
+                messagebox.showerror(
+                    "File not found",
+                    "This attachment is missing. You may need to add it again.",
+                    parent=dialog
+                )
+                return
+            webbrowser.open(attachment_path.as_uri())
+
         def remove_attachment():
             selected = attachment_list.curselection()
             if not selected:
@@ -1030,8 +1048,11 @@ class CTFManager:
             attachment_buttons, text="Add Files", command=add_attachments
         ).pack(side="left")
         ttk.Button(
-            attachment_buttons, text="Remove Selected", command=remove_attachment
+            attachment_buttons, text="Open Selected", command=open_attachment
         ).pack(side="left", padx=6)
+        ttk.Button(
+            attachment_buttons, text="Remove Selected", command=remove_attachment
+        ).pack(side="left")
         refresh_attachments()
 
         ttk.Label(frame, text="Captured flag").grid(
