@@ -1311,6 +1311,7 @@ class CTFManager:
                         "difficulty": difficulty,
                         "priority": priority,
                         "progress": progress,
+                    "favorite": normalized.get("favorite", "").lower() in ("1", "true", "yes"),
                         "tags": tags,
                         "competition_id": competition_id,
                         "flag": normalized.get("flag", ""),
@@ -2049,6 +2050,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         ).pack(side="left", padx=8)
 
         ttk.Button(
+            toolbar, text="Toggle Favorite",
+            command=self.toggle_selected_favorite
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Delete Selected",
             command=self.delete_challenge
         ).pack(side="left")
@@ -2099,6 +2105,16 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
 
         filter_frame = ttk.Frame(self.challenge_tab)
         filter_frame.pack(fill="x", pady=(0, 8))
+
+        ttk.Label(filter_frame, text="Favorites:").pack(side="left")
+        self.challenge_favorite_filter = tk.StringVar(value="All")
+        favorite_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_favorite_filter,
+            values=["All", "Favorites", "Not favorites"],
+            state="readonly", width=13
+        )
+        favorite_combo.pack(side="left", padx=(6, 16))
+        favorite_combo.bind("<<ComboboxSelected>>", self.filter_challenges)
 
         ttk.Label(filter_frame, text="Flag:").pack(side="left")
         self.challenge_status_filter = tk.StringVar(value="All")
@@ -2157,7 +2173,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         list_frame.pack(fill="both", expand=True)
 
         columns = ("name", "category", "points", "difficulty",
-                   "priority", "progress", "competition", "flag")
+                   "priority", "progress", "competition", "flag", "favorite")
         self.challenge_list = ttk.Treeview(
             list_frame, columns=columns, show="headings",
             selectmode="browse"
@@ -2166,7 +2182,8 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             "name": ("Challenge", 190), "category": ("Category", 105),
             "points": ("Points", 65), "difficulty": ("Difficulty", 85),
             "priority": ("Priority", 75), "progress": ("Progress", 105),
-            "competition": ("Competition", 145), "flag": ("Flag", 90)
+            "competition": ("Competition", 145), "flag": ("Flag", 90),
+            "favorite": ("★", 45)
         }
         for column, (heading, width) in headings.items():
             self.challenge_list.heading(column, text=heading)
@@ -2744,6 +2761,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Points\n{challenge.get('points', 0)}\n\n"
                 f"Difficulty\n{challenge.get('difficulty', 'Medium')}\n\n"
                 f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
+                f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
                 f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
                 f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
@@ -3766,10 +3784,31 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.refresh_dashboard()
         self.refresh_sessions()
 
+    def toggle_selected_favorite(self):
+        """Mark or unmark the selected challenge as a favorite."""
+        selected = self.challenge_list.selection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a challenge",
+                "Choose a challenge before changing its favorite status.",
+                parent=self.root
+            )
+            return
+
+        challenge = self.visible_challenges[int(selected[0])]
+        old_value = bool(challenge.get("favorite", False))
+        challenge["favorite"] = not old_value
+        if self.save_and_refresh():
+            state = "added to" if challenge["favorite"] else "removed from"
+            self.status.config(
+                text=f"{challenge.get('name', 'Challenge')} {state} favorites"
+            )
+
     def clear_challenge_filters(self):
         """Reset the search box and both challenge filters."""
         self.challenge_search.set("")
         self.challenge_status_filter.set("All")
+        self.challenge_favorite_filter.set("All")
         self.challenge_progress_filter.set("All progress")
         self.challenge_category_filter.set("All categories")
         self.filter_challenges()
@@ -3781,6 +3820,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         progress_filter = self.challenge_progress_filter.get()
         category_filter = self.challenge_category_filter.get()
         sort_option = self.challenge_sort.get()
+        favorite_filter = self.challenge_favorite_filter.get()
 
         categories = sorted({
             item.strip() for item in self.data.get("categories", []) if item.strip()
@@ -3817,6 +3857,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 "progress", "Solved" if is_solved else "Not Started"
             )
             if query and query not in searchable_text:
+                continue
+            is_favorite = bool(challenge.get("favorite", False))
+            if favorite_filter == "Favorites" and not is_favorite:
+                continue
+            if favorite_filter == "Not favorites" and is_favorite:
                 continue
             if status_filter == "Solved" and not is_solved:
                 continue
@@ -3896,7 +3941,8 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                     challenge.get("priority", "Normal"),
                     progress,
                     competition_name,
-                    "Captured" if challenge.get("flag", "").strip() else "No flag"
+                    "Captured" if challenge.get("flag", "").strip() else "No flag",
+                    "★" if challenge.get("favorite", False) else ""
                 )
             )
 
