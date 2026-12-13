@@ -281,7 +281,7 @@ class CTFManager:
             "total_teams", "solved_count", "total_points", "description"
         ]
         challenge_fields = [
-            "name", "category", "points", "difficulty", "priority", "tags",
+            "name", "category", "points", "difficulty", "priority", "progress", "tags",
             "competition", "flag", "writeup"
         ]
 
@@ -308,6 +308,10 @@ class CTFManager:
                         for field in challenge_fields
                         if field not in ("competition", "tags")
                     }
+                    row["progress"] = challenge.get(
+                        "progress",
+                        "Solved" if challenge.get("flag", "").strip() else "Not Started"
+                    )
                     row["tags"] = ", ".join(challenge.get("tags", []))
                     row["competition"] = competition_names.get(
                         challenge.get("competition_id"), "Unassigned"
@@ -537,6 +541,18 @@ class CTFManager:
         )
         status_combo.pack(side="left", padx=(6, 16))
         status_combo.bind(
+            "<<ComboboxSelected>>", self.filter_challenges
+        )
+
+        ttk.Label(filter_frame, text="Progress:").pack(side="left")
+        self.challenge_progress_filter = tk.StringVar(value="All progress")
+        progress_filter_combo = ttk.Combobox(
+            filter_frame, textvariable=self.challenge_progress_filter,
+            values=["All progress", "Not Started", "In Progress", "Stuck", "Solved"],
+            state="readonly", width=15
+        )
+        progress_filter_combo.pack(side="left", padx=(6, 12))
+        progress_filter_combo.bind(
             "<<ComboboxSelected>>", self.filter_challenges
         )
 
@@ -815,6 +831,7 @@ class CTFManager:
                 f"Points\n{challenge.get('points', 0)}\n\n"
                 f"Difficulty\n{challenge.get('difficulty', 'Medium')}\n\n"
                 f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
+                f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
                 f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
@@ -915,27 +932,43 @@ class CTFManager:
         priority_combo.grid(row=5, column=1, pady=6)
         priority_combo.set(existing.get("priority", "Normal") if existing else "Normal")
 
-        ttk.Label(frame, text="Tags").grid(
+        ttk.Label(frame, text="Progress").grid(
             row=6, column=0, sticky="w", pady=6
         )
+        progress_combo = ttk.Combobox(
+            frame, width=32,
+            values=["Not Started", "In Progress", "Stuck", "Solved"],
+            state="readonly"
+        )
+        progress_combo.grid(row=6, column=1, pady=6)
+        progress_combo.set(
+            existing.get(
+                "progress",
+                "Solved" if existing.get("flag", "").strip() else "Not Started"
+            ) if existing else "Not Started"
+        )
+
+        ttk.Label(frame, text="Tags").grid(
+            row=7, column=0, sticky="w", pady=6
+        )
         tags_entry = ttk.Entry(frame, width=35)
-        tags_entry.grid(row=6, column=1, pady=6)
+        tags_entry.grid(row=7, column=1, pady=6)
         ttk.Label(
             frame, text="Separate tags with commas",
             font=("Segoe UI", 8)
-        ).grid(row=7, column=1, sticky="w")
+        ).grid(row=8, column=1, sticky="w")
 
         ttk.Label(frame, text="Captured flag").grid(
-            row=8, column=0, sticky="w", pady=6
+            row=9, column=0, sticky="w", pady=6
         )
         flag_entry = ttk.Entry(frame, width=35)
-        flag_entry.grid(row=8, column=1, pady=6)
+        flag_entry.grid(row=9, column=1, pady=6)
 
         ttk.Label(frame, text="Writeup / notes").grid(
-            row=9, column=0, sticky="nw", pady=6
+            row=10, column=0, sticky="nw", pady=6
         )
         writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
-        writeup_text.grid(row=9, column=1, pady=6)
+        writeup_text.grid(row=10, column=1, pady=6)
 
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
@@ -978,6 +1011,7 @@ class CTFManager:
                 "points": points,
                 "difficulty": difficulty_combo.get(),
                 "priority": priority_combo.get(),
+                "progress": progress_combo.get(),
                 "tags": list(dict.fromkeys(
                     tag.strip() for tag in tags_entry.get().split(",")
                     if tag.strip()
@@ -999,7 +1033,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=10, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=11, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -1054,6 +1088,7 @@ class CTFManager:
         """Reset the search box and both challenge filters."""
         self.challenge_search.set("")
         self.challenge_status_filter.set("All")
+        self.challenge_progress_filter.set("All progress")
         self.challenge_category_filter.set("All categories")
         self.filter_challenges()
 
@@ -1061,6 +1096,7 @@ class CTFManager:
         """Filter and sort challenges using the selected controls."""
         query = self.challenge_search.get().strip().lower()
         status_filter = self.challenge_status_filter.get()
+        progress_filter = self.challenge_progress_filter.get()
         category_filter = self.challenge_category_filter.get()
         sort_option = self.challenge_sort.get()
 
@@ -1087,16 +1123,22 @@ class CTFManager:
                 challenge.get("category", ""),
                 challenge.get("difficulty", "Medium"),
                 challenge.get("priority", "Normal"),
+                challenge.get("progress", "Solved" if challenge.get("flag", "").strip() else "Not Started"),
                 " ".join(challenge.get("tags", [])),
                 competition_name
             ]).lower()
 
             is_solved = bool(challenge.get("flag", "").strip())
+            progress = challenge.get(
+                "progress", "Solved" if is_solved else "Not Started"
+            )
             if query and query not in searchable_text:
                 continue
             if status_filter == "Solved" and not is_solved:
                 continue
             if status_filter == "Unsolved" and is_solved:
+                continue
+            if progress_filter != "All progress" and progress != progress_filter:
                 continue
 
             challenge_category = (
@@ -1162,6 +1204,7 @@ class CTFManager:
                 f"{challenge.get('points', 0)} points  |  "
                 f"{challenge.get('difficulty', 'Medium')}  |  "
                 f"{challenge.get('priority', 'Normal')} priority  |  "
+                f"Progress: {challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}  |  "
                 f"Tags: {', '.join(challenge.get('tags', [])) or 'None'}  |  "
                 f"{competition_name}  |  "
                 f"{'Flag captured' if challenge.get('flag') else 'No flag'}"
