@@ -1618,6 +1618,11 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
+            toolbar, text="Open Workspace",
+            command=self.open_challenge_workspace
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Start Challenge Timer",
             command=self.start_challenge_timer
         ).pack(side="left", padx=8)
@@ -2041,6 +2046,181 @@ class CTFManager:
         parent.clipboard_append(content)
         self.status.config(text="Writeup copied to clipboard.")
 
+
+
+    def open_challenge_workspace(self):
+        """Open a focused workspace for the selected challenge."""
+        selected = self.challenge_list.selection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a challenge",
+                "Choose a challenge before opening its workspace."
+            )
+            return
+
+        challenge = self.visible_challenges[int(selected[0])]
+        dialog = tk.Toplevel(self.root)
+        dialog.title(f"Workspace — {challenge.get('name', 'Challenge')}")
+        dialog.geometry("820x700")
+        dialog.minsize(650, 560)
+        dialog.transient(self.root)
+
+        outer = ttk.Frame(dialog, padding=16)
+        outer.pack(fill="both", expand=True)
+
+        ttk.Label(
+            outer, text=challenge.get("name", "Unnamed challenge"),
+            font=("Segoe UI", 17, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            outer,
+            text=f"{challenge.get('category', 'Uncategorised')}  ·  "
+                 f"{challenge.get('difficulty', 'Medium')}  ·  "
+                 f"{challenge.get('points', 0)} points",
+            foreground="#64748b"
+        ).pack(anchor="w", pady=(2, 12))
+
+        controls = ttk.LabelFrame(outer, text="Challenge progress", padding=10)
+        controls.pack(fill="x", pady=(0, 12))
+
+        ttk.Label(controls, text="Status").grid(
+            row=0, column=0, sticky="w", padx=(0, 8), pady=4
+        )
+        progress_var = tk.StringVar(
+            value=challenge.get(
+                "progress",
+                "Solved" if challenge.get("flag", "").strip() else "Not Started"
+            )
+        )
+        progress_combo = ttk.Combobox(
+            controls, textvariable=progress_var,
+            values=["Not Started", "In Progress", "Stuck", "Solved"],
+            state="readonly", width=18
+        )
+        progress_combo.grid(row=0, column=1, sticky="w", pady=4)
+
+        ttk.Label(controls, text="Captured flag").grid(
+            row=1, column=0, sticky="w", padx=(0, 8), pady=4
+        )
+        flag_entry = ttk.Entry(controls, width=58)
+        flag_entry.grid(row=1, column=1, sticky="ew", pady=4)
+        flag_entry.insert(0, challenge.get("flag", ""))
+        controls.columnconfigure(1, weight=1)
+
+        ttk.Label(outer, text="Working notes", font=("Segoe UI", 11, "bold")).pack(
+            anchor="w", pady=(0, 5)
+        )
+        notes_frame = ttk.Frame(outer)
+        notes_frame.pack(fill="both", expand=True)
+        notes_text = tk.Text(
+            notes_frame, wrap="word", undo=True,
+            font=("Consolas", 10), padx=10, pady=8
+        )
+        notes_scroll = ttk.Scrollbar(
+            notes_frame, orient="vertical", command=notes_text.yview
+        )
+        notes_text.configure(yscrollcommand=notes_scroll.set)
+        notes_text.pack(side="left", fill="both", expand=True)
+        notes_scroll.pack(side="right", fill="y")
+        notes_text.insert("1.0", challenge.get("workspace_notes", ""))
+
+        attachment_box = ttk.LabelFrame(
+            outer, text="Attachments", padding=8
+        )
+        attachment_box.pack(fill="x", pady=(10, 0))
+        attachment_list = tk.Listbox(
+            attachment_box, height=3, exportselection=False
+        )
+        attachment_list.pack(fill="x")
+
+        attachment_paths = challenge.get("attachments", [])
+        for path in attachment_paths:
+            attachment_list.insert(tk.END, Path(path).name)
+
+        def open_selected_attachment():
+            choice = attachment_list.curselection()
+            if not choice:
+                messagebox.showinfo(
+                    "Select an attachment",
+                    "Choose an attachment to open.",
+                    parent=dialog
+                )
+                return
+            path = Path(attachment_paths[choice[0]])
+            if not path.is_file():
+                messagebox.showwarning(
+                    "Attachment missing",
+                    f"Could not find this file:\n{path}",
+                    parent=dialog
+                )
+                return
+            webbrowser.open(path.resolve().as_uri())
+
+        def open_existing_writeup():
+            if challenge.get("writeup", "").strip():
+                self.selected_challenge_for_writeup = challenge
+                self.open_writeup_viewer()
+
+        footer = ttk.Frame(outer)
+        footer.pack(fill="x", pady=(12, 0))
+        ttk.Button(
+            footer, text="Open Writeup", command=open_existing_writeup,
+            state="normal" if challenge.get("writeup", "").strip() else "disabled"
+        ).pack(side="left")
+        ttk.Button(
+            footer, text="Open Attachment", command=open_selected_attachment
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            footer, text="Start Timer",
+            command=lambda: self.start_challenge_timer_for(challenge)
+        ).pack(side="left")
+
+        def save_workspace():
+            old_flag = challenge.get("flag", "")
+            old_progress = challenge.get("progress", "Not Started")
+            old_notes = challenge.get("workspace_notes", "")
+            challenge["flag"] = flag_entry.get().strip()
+            challenge["progress"] = progress_var.get()
+            challenge["workspace_notes"] = notes_text.get("1.0", "end").strip()
+            if challenge["flag"] and challenge["progress"] == "Not Started":
+                challenge["progress"] = "Solved"
+            if self.save_and_refresh():
+                self.status.config(
+                    text=f"Workspace saved: {challenge.get('name', 'Challenge')}"
+                )
+                dialog.destroy()
+            else:
+                challenge["flag"] = old_flag
+                challenge["progress"] = old_progress
+                challenge["workspace_notes"] = old_notes
+
+        ttk.Button(
+            footer, text="Save Workspace",
+            command=save_workspace, style="Accent.TButton"
+        ).pack(side="right")
+        ttk.Button(
+            footer, text="Close", command=dialog.destroy
+        ).pack(side="right", padx=8)
+
+    def start_challenge_timer_for(self, challenge):
+        """Start a timer for a challenge supplied by its workspace."""
+        selected = self.challenge_list.selection()
+        if selected and self.visible_challenges[int(selected[0])] is challenge:
+            self.start_challenge_timer()
+            return
+
+        # The workspace can outlive a list selection change, so temporarily
+        # select the matching challenge by its stable ID.
+        for index, item in enumerate(self.visible_challenges):
+            if item.get("id") == challenge.get("id"):
+                self.challenge_list.selection_set(str(index))
+                self.challenge_list.focus(str(index))
+                self.start_challenge_timer()
+                return
+        messagebox.showinfo(
+            "Challenge not visible",
+            "Clear or adjust the challenge filters to start this timer."
+        )
 
     def start_challenge_timer(self):
         """Open a timer for the currently selected challenge."""
