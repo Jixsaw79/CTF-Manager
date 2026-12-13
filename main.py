@@ -1,6 +1,8 @@
 import csv
 import json
 import uuid
+import shutil
+import webbrowser
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -21,6 +23,10 @@ def load_data():
         # Give older competitions an ID so challenges can link to them safely.
         for competition in data["competitions"]:
             competition.setdefault("id", uuid.uuid4().hex)
+        # Give older challenges stable IDs and an empty attachment list.
+        for challenge in data["challenges"]:
+            challenge.setdefault("id", uuid.uuid4().hex)
+            challenge.setdefault("attachments", [])
         return data
     except (json.JSONDecodeError, OSError):
         messagebox.showwarning(
@@ -282,7 +288,7 @@ class CTFManager:
         ]
         challenge_fields = [
             "name", "category", "points", "difficulty", "priority", "progress", "tags",
-            "competition", "flag", "writeup"
+            "attachments", "competition", "flag", "writeup"
         ]
 
         try:
@@ -306,8 +312,11 @@ class CTFManager:
                     row = {
                         field: challenge.get(field, "")
                         for field in challenge_fields
-                        if field not in ("competition", "tags")
+                        if field not in ("competition", "tags", "attachments")
                     }
+                    row["attachments"] = "; ".join(
+                        Path(path).name for path in challenge.get("attachments", [])
+                    )
                     row["progress"] = challenge.get(
                         "progress",
                         "Solved" if challenge.get("flag", "").strip() else "Not Started"
@@ -406,6 +415,9 @@ class CTFManager:
 
         for competition in restored_data["competitions"]:
             competition.setdefault("id", uuid.uuid4().hex)
+        for challenge in restored_data["challenges"]:
+            challenge.setdefault("id", uuid.uuid4().hex)
+            challenge.setdefault("attachments", [])
 
         if not messagebox.askyesno(
             "Confirm restore",
@@ -833,6 +845,7 @@ class CTFManager:
                 f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
                 f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"
+                f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
                 f"Writeup / notes\n{challenge.get('writeup') or 'No notes added'}"
@@ -958,18 +971,82 @@ class CTFManager:
             font=("Segoe UI", 8)
         ).grid(row=8, column=1, sticky="w")
 
+        ttk.Label(frame, text="Attachments").grid(
+            row=9, column=0, sticky="nw", pady=6
+        )
+        attachment_frame = ttk.Frame(frame)
+        attachment_frame.grid(row=9, column=1, sticky="ew", pady=6)
+        attachment_list = tk.Listbox(
+            attachment_frame, width=35, height=4, exportselection=False
+        )
+        attachment_list.pack(fill="x")
+        attachment_paths = list(existing.get("attachments", [])) if existing else []
+
+        def refresh_attachments():
+            attachment_list.delete(0, tk.END)
+            for path in attachment_paths:
+                attachment_list.insert(tk.END, Path(path).name)
+
+        def add_attachments():
+            selected_files = filedialog.askopenfilenames(
+                title="Select challenge evidence or screenshots",
+                parent=dialog
+            )
+            if not selected_files:
+                return
+
+            challenge_id = existing.get("id") if existing else new_challenge_id
+            target_folder = Path("attachments") / challenge_id
+            try:
+                target_folder.mkdir(parents=True, exist_ok=True)
+                for source_name in selected_files:
+                    source = Path(source_name)
+                    destination = target_folder / source.name
+                    if destination.exists():
+                        destination = target_folder / f"{uuid.uuid4().hex[:8]}_{source.name}"
+                    shutil.copy2(source, destination)
+                    attachment_paths.append(str(destination))
+            except OSError as error:
+                messagebox.showerror(
+                    "Attachment error", f"Could not copy the selected file:\n{error}",
+                    parent=dialog
+                )
+            refresh_attachments()
+
+        def remove_attachment():
+            selected = attachment_list.curselection()
+            if not selected:
+                messagebox.showinfo(
+                    "Select an attachment", "Choose an attachment to remove.",
+                    parent=dialog
+                )
+                return
+            attachment_paths.pop(selected[0])
+            refresh_attachments()
+
+        attachment_buttons = ttk.Frame(attachment_frame)
+        attachment_buttons.pack(fill="x", pady=(5, 0))
+        ttk.Button(
+            attachment_buttons, text="Add Files", command=add_attachments
+        ).pack(side="left")
+        ttk.Button(
+            attachment_buttons, text="Remove Selected", command=remove_attachment
+        ).pack(side="left", padx=6)
+        refresh_attachments()
+
         ttk.Label(frame, text="Captured flag").grid(
-            row=9, column=0, sticky="w", pady=6
+            row=10, column=0, sticky="w", pady=6
         )
         flag_entry = ttk.Entry(frame, width=35)
-        flag_entry.grid(row=9, column=1, pady=6)
+        flag_entry.grid(row=10, column=1, pady=6)
 
         ttk.Label(frame, text="Writeup / notes").grid(
-            row=10, column=0, sticky="nw", pady=6
+            row=11, column=0, sticky="nw", pady=6
         )
         writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
-        writeup_text.grid(row=10, column=1, pady=6)
+        writeup_text.grid(row=11, column=1, pady=6)
 
+        new_challenge_id = uuid.uuid4().hex
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
             flag_entry.insert(0, existing.get("flag", ""))
@@ -1006,6 +1083,8 @@ class CTFManager:
                 competition_id = self.data["competitions"][selected_competition - 1]["id"]
 
             challenge = {
+                "id": existing.get("id", new_challenge_id) if existing else new_challenge_id,
+                "attachments": attachment_paths.copy(),
                 "name": name,
                 "category": category,
                 "points": points,
@@ -1033,7 +1112,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=11, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=12, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
