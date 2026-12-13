@@ -189,7 +189,8 @@ class CTFManager:
         }
 
         competition_fields = [
-            "name", "platform", "date", "description"
+            "name", "platform", "date", "status", "final_rank",
+            "total_teams", "solved_count", "total_points", "description"
         ]
         challenge_fields = [
             "name", "category", "points", "competition",
@@ -424,10 +425,37 @@ class CTFManager:
         ttk.Label(frame, text="Description").grid(
             row=3, column=0, sticky="nw", pady=6
         )
-        description = tk.Text(frame, width=30, height=5, wrap="word")
+        description = tk.Text(frame, width=30, height=4, wrap="word")
         description.grid(row=3, column=1, sticky="ew", pady=6)
         if existing:
             description.insert("1.0", existing.get("description", ""))
+
+        performance_fields = [
+            ("Final rank", "final_rank"),
+            ("Total teams", "total_teams"),
+            ("Challenges solved", "solved_count"),
+            ("Total points earned", "total_points")
+        ]
+        for row, (label, key) in enumerate(performance_fields, start=4):
+            ttk.Label(frame, text=label).grid(
+                row=row, column=0, sticky="w", pady=5
+            )
+            entry = ttk.Entry(frame, width=38)
+            entry.grid(row=row, column=1, sticky="ew", pady=5)
+            if existing:
+                entry.insert(0, str(existing.get(key, "")))
+            entries[key] = entry
+
+        ttk.Label(frame, text="Competition status").grid(
+            row=8, column=0, sticky="w", pady=5
+        )
+        status_combo = ttk.Combobox(
+            frame, width=35,
+            values=["Planned", "Ongoing", "Completed"],
+            state="readonly"
+        )
+        status_combo.grid(row=8, column=1, sticky="ew", pady=5)
+        status_combo.set(existing.get("status", "Planned") if existing else "Planned")
 
         def save_competition():
             name = entries["name"].get().strip()
@@ -439,12 +467,43 @@ class CTFManager:
                 )
                 return
 
+            performance = {}
+            for key in ["final_rank", "total_teams", "solved_count", "total_points"]:
+                value = entries[key].get().strip()
+                if value:
+                    try:
+                        number = int(value)
+                        if number < 0:
+                            raise ValueError
+                        performance[key] = number
+                    except ValueError:
+                        messagebox.showwarning(
+                            "Invalid performance value",
+                            f"{key.replace('_', ' ').title()} must be a whole number "
+                            "equal to or greater than zero, or left blank.",
+                            parent=dialog
+                        )
+                        return
+                else:
+                    performance[key] = ""
+
+            if performance["final_rank"] != "" and performance["total_teams"] != "":
+                if performance["final_rank"] > performance["total_teams"]:
+                    messagebox.showwarning(
+                        "Invalid rank",
+                        "Final rank cannot be greater than the total number of teams.",
+                        parent=dialog
+                    )
+                    return
+
             competition = {
                 "id": existing.get("id") if existing else uuid.uuid4().hex,
                 "name": name,
                 "platform": entries["platform"].get().strip(),
                 "date": entries["date"].get().strip(),
-                "description": description.get("1.0", "end").strip()
+                "description": description.get("1.0", "end").strip(),
+                "status": status_combo.get(),
+                **performance
             }
 
             if existing is None:
@@ -459,7 +518,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=9, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -519,6 +578,11 @@ class CTFManager:
                 f"Name\n{competition.get('name', '—')}\n\n"
                 f"Platform / website\n{competition.get('platform') or '—'}\n\n"
                 f"Date\n{competition.get('date') or '—'}\n\n"
+                f"Status\n{competition.get('status', 'Planned')}\n\n"
+                f"Final rank\n{competition.get('final_rank') or '—'}\n\n"
+                f"Total teams\n{competition.get('total_teams') or '—'}\n\n"
+                f"Challenges solved\n{competition.get('solved_count') or '—'}\n\n"
+                f"Total points earned\n{competition.get('total_points') or '—'}\n\n"
                 f"Description\n{competition.get('description') or '—'}"
             )
             self.competition_details.insert("1.0", details)
