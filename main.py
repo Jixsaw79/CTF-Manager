@@ -1652,6 +1652,11 @@ class CTFManager:
             command=self.delete_competition
         ).pack(side="left")
 
+        ttk.Button(
+            toolbar, text="Open Competition Mode",
+            command=self.open_competition_mode
+        ).pack(side="left", padx=8)
+
         content = ttk.Frame(self.competition_tab)
         content.pack(fill="both", expand=True)
 
@@ -2029,6 +2034,196 @@ class CTFManager:
                 challenge["competition_id"] = ""
         if self.save_and_refresh():
             self.status.config(text=f"Deleted competition: {name}")
+
+    def open_competition_mode(self):
+        """Open a focused workspace for the selected CTF competition."""
+        selected = self.competition_list.curselection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a competition",
+                "Choose a competition before opening Competition Mode."
+            )
+            return
+
+        competition = self.data["competitions"][selected[0]]
+        competition_id = competition.get("id")
+        dialog = tk.Toplevel(self.root)
+        dialog.title(f"Competition Mode — {competition.get('name', 'Competition')}")
+        dialog.geometry("900x600")
+        dialog.minsize(680, 420)
+        dialog.transient(self.root)
+
+        outer = ttk.Frame(dialog, padding=15)
+        outer.pack(fill="both", expand=True)
+
+        ttk.Label(
+            outer, text=competition.get("name", "Unnamed competition"),
+            font=("Segoe UI", 17, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            outer,
+            text=f"{competition.get('platform') or 'Platform not set'}  ·  "
+                 f"{competition.get('date') or 'Date not set'}  ·  "
+                 f"{competition.get('status', 'Planned')}",
+            foreground="#64748b"
+        ).pack(anchor="w", pady=(2, 12))
+
+        summary = ttk.LabelFrame(outer, text="Competition progress", padding=10)
+        summary.pack(fill="x", pady=(0, 10))
+        summary_values = {}
+        for column, (label, key) in enumerate([
+            ("Challenges", "total"),
+            ("Solved", "solved"),
+            ("Remaining", "remaining"),
+            ("Available points", "points")
+        ]):
+            card = ttk.Frame(summary, padding=5)
+            card.grid(row=0, column=column, sticky="nsew", padx=4)
+            summary.columnconfigure(column, weight=1)
+            ttk.Label(card, text=label).pack()
+            value = ttk.Label(card, text="0", font=("Segoe UI", 15, "bold"))
+            value.pack(pady=(3, 0))
+            summary_values[key] = value
+
+        progress_bar = ttk.Progressbar(
+            outer, orient="horizontal", mode="determinate", maximum=100
+        )
+        progress_bar.pack(fill="x", pady=(0, 10))
+
+        filter_row = ttk.Frame(outer)
+        filter_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(filter_row, text="Show:").pack(side="left")
+        status_filter = tk.StringVar(value="All")
+        status_combo = ttk.Combobox(
+            filter_row, textvariable=status_filter,
+            values=["All", "Unsolved", "Solved"],
+            state="readonly", width=12
+        )
+        status_combo.pack(side="left", padx=7)
+        ttk.Label(filter_row, text="Category:").pack(side="left", padx=(10, 0))
+        category_filter = tk.StringVar(value="All categories")
+        category_combo = ttk.Combobox(
+            filter_row, textvariable=category_filter,
+            state="readonly", width=20
+        )
+        category_combo.pack(side="left", padx=7)
+
+        table_frame = ttk.Frame(outer)
+        table_frame.pack(fill="both", expand=True)
+        columns = ("name", "category", "points", "difficulty", "priority", "progress")
+        table = ttk.Treeview(
+            table_frame, columns=columns, show="headings", selectmode="browse"
+        )
+        for column, heading, width in [
+            ("name", "Challenge", 220), ("category", "Category", 125),
+            ("points", "Points", 70), ("difficulty", "Difficulty", 90),
+            ("priority", "Priority", 80), ("progress", "Progress", 110)
+        ]:
+            table.heading(column, text=heading)
+            table.column(
+                column, width=width,
+                anchor="w" if column in ("name", "category", "progress") else "center"
+            )
+        scroll = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        table.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+
+        competition_challenges = [
+            item for item in self.data["challenges"]
+            if item.get("competition_id") == competition_id
+        ]
+        categories = sorted({
+            item.get("category", "").strip() or "Uncategorised"
+            for item in competition_challenges
+        }, key=str.casefold)
+        category_combo["values"] = ["All categories"] + categories
+
+        def challenge_is_solved(item):
+            return (
+                item.get("progress") == "Solved"
+                or bool(item.get("flag", "").strip())
+            )
+
+        def refresh_competition_table(*args):
+            table.delete(*table.get_children())
+            visible = []
+            solved_count = sum(
+                1 for item in competition_challenges if challenge_is_solved(item)
+            )
+            total_points = 0
+            for item in competition_challenges:
+                try:
+                    total_points += int(item.get("points", 0))
+                except (TypeError, ValueError):
+                    pass
+
+            summary_values["total"].config(text=str(len(competition_challenges)))
+            summary_values["solved"].config(text=str(solved_count))
+            summary_values["remaining"].config(
+                text=str(len(competition_challenges) - solved_count)
+            )
+            summary_values["points"].config(text=str(total_points))
+            completion_rate = (
+                solved_count / len(competition_challenges) * 100
+                if competition_challenges else 0
+            )
+            progress_bar["value"] = completion_rate
+
+            for item in competition_challenges:
+                solved = challenge_is_solved(item)
+                if status_filter.get() == "Solved" and not solved:
+                    continue
+                if status_filter.get() == "Unsolved" and solved:
+                    continue
+                category = item.get("category", "").strip() or "Uncategorised"
+                if (
+                    category_filter.get() != "All categories"
+                    and category != category_filter.get()
+                ):
+                    continue
+                visible.append(item)
+
+            for index, item in enumerate(visible):
+                original_index = self.data["challenges"].index(item)
+                table.insert(
+                    "", tk.END, iid=str(original_index),
+                    values=(
+                        item.get("name", "Unnamed challenge"), 
+                        item.get("category", "Uncategorised"),
+                        item.get("points", 0),
+                        item.get("difficulty", "Medium"),
+                        item.get("priority", "Normal"),
+                        item.get("progress", "Solved" if challenge_is_solved(item) else "Not Started")
+                    )
+                )
+
+        status_combo.bind("<<ComboboxSelected>>", refresh_competition_table)
+        category_combo.bind("<<ComboboxSelected>>", refresh_competition_table)
+        table.bind(
+            "<Double-1>",
+            lambda event: open_selected_challenge()
+        )
+
+        def open_selected_challenge():
+            chosen = table.selection()
+            if not chosen:
+                messagebox.showinfo(
+                    "Select a challenge",
+                    "Choose a challenge to open its workspace.",
+                    parent=dialog
+                )
+                return
+            challenge_index = int(chosen[0])
+            dialog.destroy()
+            self.open_challenge_workspace(self.data["challenges"][challenge_index])
+
+        ttk.Button(
+            outer, text="Open Selected Challenge Workspace",
+            command=open_selected_challenge
+        ).pack(anchor="e", pady=(10, 0))
+
+        refresh_competition_table()
 
     def show_competition_details(self, event=None):
         selected = self.competition_list.curselection()
