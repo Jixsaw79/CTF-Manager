@@ -12,6 +12,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+APP_VERSION = "5.0"
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 DATA_FILE = APP_DIR / "ctf_data.json"
 
@@ -170,8 +171,10 @@ class CTFManager:
     def __init__(self, root):
         self.root = root
         self.root.title("CTF Manager")
-        self.root.geometry("1120x740")
-        self.root.minsize(900, 600)
+        self.root.geometry("1280x860")
+        self.root.minsize(1040, 700)
+        self.root.configure(background="#f3f5f9")
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.data = load_data()
         self.data.setdefault("settings", {"theme": "Light"})
         self.data["settings"].setdefault("theme", "Light")
@@ -180,7 +183,7 @@ class CTFManager:
         self.refresh_lists()
 
     def configure_styles(self):
-        """Apply the selected Light or Dark color palette."""
+        """Apply a complete, consistent application-wide visual theme."""
         style = ttk.Style(self.root)
         try:
             style.theme_use("clam")
@@ -189,136 +192,174 @@ class CTFManager:
 
         palettes = {
             "Light": {
-                "background": "#f3f5f9", "surface": "#ffffff",
-                "foreground": "#172033", "muted": "#64748b",
-                "accent": "#3157d5", "border": "#dce2ec",
-                "hover": "#e8edff", "pressed": "#dce5ff",
-                "tab": "#e8ecf4", "selected": "#dce5ff",
-                "bar": "#e5e7eb", "chart": "#3b82f6"
+                "background": "#f4f6fb", "surface": "#ffffff",
+                "surface_alt": "#f8faff", "foreground": "#182338",
+                "muted": "#66748b", "accent": "#3659d9",
+                "accent_hover": "#2948bd", "accent_soft": "#e9eeff",
+                "border": "#dfe5ef", "hover": "#edf1f8",
+                "pressed": "#e2e8f5", "tab": "#e9edf5",
+                "selected": "#dce5ff", "bar": "#e7ebf2",
+                "chart": "#4b6fe8", "success": "#16845b",
+                "success_soft": "#e4f5ed", "danger": "#c34250",
+                "danger_soft": "#ffedf0", "warning": "#a66b12",
+                "warning_soft": "#fff4dc", "header": "#ffffff"
             },
             "Dark": {
-                "background": "#151923", "surface": "#202735",
-                "foreground": "#e7edf7", "muted": "#a0aec0",
-                "accent": "#7c9cff", "border": "#39465a",
-                "hover": "#303d54", "pressed": "#3b4b68",
-                "tab": "#293345", "selected": "#3b4b68",
-                "bar": "#39465a", "chart": "#7c9cff"
+                "background": "#111722", "surface": "#1b2534",
+                "surface_alt": "#202c3d", "foreground": "#edf2fa",
+                "muted": "#a1aec2", "accent": "#89a4ff",
+                "accent_hover": "#a6b9ff", "accent_soft": "#293858",
+                "border": "#344257", "hover": "#29364a",
+                "pressed": "#34445d", "tab": "#202c3d",
+                "selected": "#35496e", "bar": "#344257",
+                "chart": "#89a4ff", "success": "#54c99a",
+                "success_soft": "#203e38", "danger": "#ff8993",
+                "danger_soft": "#492d38", "warning": "#edbd65",
+                "warning_soft": "#493d2a", "header": "#1b2534"
             }
         }
-        self.colors = palettes.get(
-            self.data.get("settings", {}).get("theme", "Light"),
-            palettes["Light"]
-        )
-        colors = self.colors
-        background = colors["background"]
-        surface = colors["surface"]
-        foreground = colors["foreground"]
-        muted = colors["muted"]
-        accent = colors["accent"]
-        border = colors["border"]
-
-        self.root.configure(background=background)
+        theme_name = self.data.get("settings", {}).get("theme", "Light")
+        self.colors = palettes.get(theme_name, palettes["Light"])
+        c = self.colors
+        self.root.configure(background=c["background"])
         self.root.option_add("*Font", ("Segoe UI", 10))
-        self.root.option_add("*Listbox.background", surface)
-        self.root.option_add("*Listbox.foreground", foreground)
-        self.root.option_add("*Listbox.selectBackground", accent)
+        self.root.option_add("*Toplevel.background", c["background"])
+        self.root.option_add("*Listbox.background", c["surface"])
+        self.root.option_add("*Listbox.foreground", c["foreground"])
+        self.root.option_add("*Listbox.selectBackground", c["accent"])
         self.root.option_add("*Listbox.selectForeground", "#ffffff")
-        self.root.option_add("*Text.background", surface)
-        self.root.option_add("*Text.foreground", foreground)
-        self.root.option_add("*Text.insertBackground", foreground)
+        self.root.option_add("*Text.background", c["surface"])
+        self.root.option_add("*Text.foreground", c["foreground"])
+        self.root.option_add("*Text.insertBackground", c["foreground"])
+        self.root.option_add("*Text.selectBackground", c["accent"])
+        self.root.option_add("*Text.selectForeground", "#ffffff")
+        self.root.option_add("*Listbox.relief", "flat")
+        self.root.option_add("*Listbox.borderWidth", 0)
 
-        style.configure("TFrame", background=background)
-        style.configure("TLabel", background=background, foreground=foreground)
-        style.configure(
-            "TButton", padding=(12, 7), background=surface,
-            foreground=foreground, bordercolor=border
-        )
-        style.map(
-            "TButton",
-            background=[("active", colors["hover"]), ("pressed", colors["pressed"])],
-            foreground=[("disabled", muted)]
-        )
-        style.configure(
-            "Accent.TButton", padding=(13, 8),
-            background=accent, foreground="#ffffff",
-            bordercolor=accent, font=("Segoe UI", 10, "bold")
-        )
-        style.map(
-            "Accent.TButton",
-            background=[("active", accent), ("pressed", accent)],
-            foreground=[("active", "#ffffff")]
-        )
-        style.configure(
-            "TNotebook", background=background, borderwidth=0,
-            tabmargins=(2, 6, 2, 0)
-        )
-        style.configure(
-            "TNotebook.Tab", padding=(18, 10),
-            background=colors["tab"], foreground=muted
-        )
-        style.map(
-            "TNotebook.Tab",
-            background=[("selected", surface)],
-            foreground=[("selected", accent)]
-        )
-        style.configure(
-            "TLabelframe", background=surface,
-            bordercolor=border, relief="solid"
-        )
-        style.configure(
-            "TLabelframe.Label", background=surface,
-            foreground=foreground, font=("Segoe UI", 10, "bold")
-        )
-        style.configure(
-            "TEntry", padding=7, fieldbackground=surface,
-            foreground=foreground
-        )
-        style.configure(
-            "TCombobox", padding=6, fieldbackground=surface,
-            foreground=foreground
-        )
-        style.map(
-            "TCombobox",
-            fieldbackground=[("readonly", surface)],
-            foreground=[("readonly", foreground)]
-        )
-        style.configure(
-            "Treeview", rowheight=28, background=surface,
-            fieldbackground=surface, foreground=foreground,
-            bordercolor=border
-        )
-        style.configure(
-            "Treeview.Heading", padding=8,
-            background=colors["tab"], foreground=foreground,
-            font=("Segoe UI", 9, "bold")
-        )
-        style.map(
-            "Treeview",
-            background=[("selected", colors["selected"])],
-            foreground=[("selected", foreground)]
-        )
-        style.configure(
-            "TProgressbar", troughcolor=colors["tab"],
-            background=accent, bordercolor=border
-        )
+        style.configure(".", font=("Segoe UI", 10))
+        style.configure("TFrame", background=c["background"])
+        style.configure("Header.TFrame", background=c["header"])
+        style.configure("Surface.TFrame", background=c["surface"])
+        style.configure("TLabel", background=c["background"], foreground=c["foreground"])
+        style.configure("Muted.TLabel", background=c["background"], foreground=c["muted"])
+        style.configure("Header.TLabel", background=c["header"], foreground=c["foreground"])
+        style.configure("Brand.TLabel", background=c["header"], foreground=c["accent"],
+                        font=("Segoe UI", 23, "bold"))
+        style.configure("PageTitle.TLabel", background=c["background"],
+                        foreground=c["foreground"], font=("Segoe UI", 17, "bold"))
+        style.configure("Metric.TLabel", background=c["surface"],
+                        foreground=c["foreground"], font=("Segoe UI", 22, "bold"))
+        style.configure("CardCaption.TLabel", background=c["surface"],
+                        foreground=c["muted"], font=("Segoe UI", 9))
+        style.configure("Status.TLabel", background=c["surface_alt"],
+                        foreground=c["muted"], padding=(18, 9), font=("Segoe UI", 9))
+        style.configure("TButton", padding=(12, 8), background=c["surface"],
+                        foreground=c["foreground"], bordercolor=c["border"],
+                        focusthickness=2, focuscolor=c["accent"], relief="flat")
+        style.map("TButton",
+                  background=[("disabled", c["surface_alt"]), ("pressed", c["pressed"]),
+                              ("active", c["hover"])],
+                  foreground=[("disabled", c["muted"])])
+        style.configure("Accent.TButton", padding=(15, 9), background=c["accent"],
+                        foreground="#ffffff", bordercolor=c["accent"],
+                        font=("Segoe UI", 10, "bold"), relief="flat")
+        style.map("Accent.TButton",
+                  background=[("pressed", c["accent_hover"]), ("active", c["accent_hover"])],
+                  foreground=[("disabled", c["muted"])])
+        style.configure("Danger.TButton", padding=(12, 8), background=c["danger_soft"],
+                        foreground=c["danger"], bordercolor=c["danger_soft"])
+        style.map("Danger.TButton", background=[("active", c["danger_soft"])],
+                  foreground=[("active", c["danger"])])
+        style.configure("Quiet.TButton", padding=(9, 7), background=c["background"],
+                        foreground=c["muted"], bordercolor=c["background"])
+        style.map("Quiet.TButton", background=[("active", c["hover"])],
+                  foreground=[("active", c["foreground"])])
 
-        # Update classic Tk widgets that do not use ttk styles.
+        style.configure("TNotebook", background=c["background"], borderwidth=0,
+                        tabmargins=(3, 8, 3, 0))
+        style.configure("TNotebook.Tab", padding=(20, 11), background=c["tab"],
+                        foreground=c["muted"], borderwidth=0,
+                        font=("Segoe UI", 10, "bold"))
+        style.map("TNotebook.Tab",
+                  background=[("selected", c["surface"]), ("active", c["hover"])],
+                  foreground=[("selected", c["accent"]), ("active", c["foreground"])])
+        style.configure("TLabelframe", background=c["surface"],
+                        bordercolor=c["border"], relief="solid", padding=4)
+        style.configure("TLabelframe.Label", background=c["surface"],
+                        foreground=c["foreground"], font=("Segoe UI", 10, "bold"))
+        style.configure("TEntry", padding=(9, 8), fieldbackground=c["surface"],
+                        foreground=c["foreground"], bordercolor=c["border"],
+                        insertcolor=c["foreground"])
+        style.map("TEntry", bordercolor=[("focus", c["accent"])])
+        style.configure("TCombobox", padding=(8, 7), fieldbackground=c["surface"],
+                        foreground=c["foreground"], bordercolor=c["border"],
+                        arrowcolor=c["muted"])
+        style.map("TCombobox", fieldbackground=[("readonly", c["surface"])],
+                  foreground=[("readonly", c["foreground"])],
+                  selectbackground=[("readonly", c["accent"])],
+                  selectforeground=[("readonly", "#ffffff")])
+        style.configure("TSpinbox", padding=7, fieldbackground=c["surface"],
+                        foreground=c["foreground"], bordercolor=c["border"])
+        style.configure("Treeview", rowheight=34, background=c["surface"],
+                        fieldbackground=c["surface"], foreground=c["foreground"],
+                        bordercolor=c["border"], relief="flat", font=("Segoe UI", 9))
+        style.configure("Treeview.Heading", padding=(10, 10),
+                        background=c["tab"], foreground=c["muted"],
+                        font=("Segoe UI", 9, "bold"), relief="flat")
+        style.map("Treeview.Heading", background=[("active", c["hover"])],
+                  foreground=[("active", c["foreground"])])
+        style.map("Treeview", background=[("selected", c["selected"])],
+                  foreground=[("selected", c["foreground"])])
+        style.configure("TScrollbar", background=c["tab"], troughcolor=c["background"],
+                        bordercolor=c["background"], arrowcolor=c["muted"],
+                        gripcount=0, relief="flat")
+        style.configure("TProgressbar", troughcolor=c["tab"], background=c["accent"],
+                        bordercolor=c["border"], thickness=11)
+        style.configure("TRadiobutton", background=c["background"],
+                        foreground=c["foreground"])
+        style.map("TRadiobutton", foreground=[("active", c["accent"])])
+        style.configure("TCheckbutton", background=c["background"],
+                        foreground=c["foreground"])
+        style.map("TCheckbutton", foreground=[("active", c["accent"])])
+        style.configure("TSeparator", background=c["border"])
+
         for widget in self._walk_widgets(self.root):
             try:
                 if isinstance(widget, (tk.Listbox, tk.Text)):
-                    widget.configure(
-                        background=surface, foreground=foreground,
-                        insertbackground=foreground,
-                        selectbackground=accent, selectforeground="#ffffff"
-                    )
+                    widget.configure(background=c["surface"], foreground=c["foreground"],
+                                     insertbackground=c["foreground"],
+                                     selectbackground=c["accent"],
+                                     selectforeground="#ffffff",
+                                     highlightthickness=1,
+                                     highlightbackground=c["border"],
+                                     highlightcolor=c["accent"],
+                                     relief="flat", borderwidth=0)
                 elif isinstance(widget, tk.Canvas):
-                    widget.configure(background=background)
+                    widget.configure(background=c["background"],
+                                     highlightthickness=0)
+                elif isinstance(widget, tk.Label):
+                    widget.configure(background=c["surface"], foreground=c["foreground"])
             except tk.TclError:
                 pass
 
+        for tree_name in ("challenge_list", "session_list", "leaderboard",
+                          "category_performance"):
+            tree = getattr(self, tree_name, None)
+            if tree:
+                tree.tag_configure("row_even", background=c["surface"])
+                tree.tag_configure("row_odd", background=c["surface_alt"])
+                tree.tag_configure("row_solved", foreground=c["success"])
+                tree.tag_configure("row_overdue", foreground=c["danger"])
+
+        if hasattr(self, "calendar_day_labels"):
+            self.refresh_practice_calendar()
         if hasattr(self, "analytics_canvases"):
             for key in self.analytics_canvases:
                 self.draw_analytics_chart(key)
+
+    def on_close(self):
+        """Close the application cleanly."""
+        self.root.destroy()
 
     def _walk_widgets(self, parent):
         """Yield every child widget recursively."""
@@ -327,26 +368,27 @@ class CTFManager:
             yield from self._walk_widgets(child)
 
     def create_interface(self):
-        header = ttk.Frame(self.root, padding=(20, 18))
+        header = ttk.Frame(self.root, padding=(28, 20), style="Header.TFrame")
         header.pack(fill="x")
 
+        brand = ttk.Frame(header, style="Header.TFrame")
+        brand.pack(side="left", fill="x", expand=True)
         ttk.Label(
-            header, text="CTF MANAGER",
-            font=("Segoe UI", 24, "bold")
+            brand, text="CTF MANAGER", style="Brand.TLabel"
         ).pack(anchor="w")
-
         ttk.Label(
-            header,
-            text="Your personal Capture The Flag workspace",
-            font=("Segoe UI", 10)
+            brand,
+            text="Your personal Capture The Flag workspace  •  Version 5.0",
+            style="Header.TLabel", font=("Segoe UI", 9)
         ).pack(anchor="w", pady=(3, 0))
 
         ttk.Button(
-            header, text="Settings", command=self.open_settings
-        ).pack(side="right", anchor="ne", pady=(8, 0))
+            header, text="⚙  Settings", command=self.open_settings,
+            style="Quiet.TButton"
+        ).pack(side="right", anchor="center")
 
         notebook = ttk.Notebook(self.root)
-        notebook.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+        notebook.pack(fill="both", expand=True, padx=24, pady=(0, 14))
 
         self.dashboard_tab = ttk.Frame(notebook, padding=15)
         self.competition_tab = ttk.Frame(notebook, padding=15)
@@ -363,9 +405,9 @@ class CTFManager:
         self.create_session_tab()
 
         self.status = ttk.Label(
-            self.root, text="Ready", anchor="w", padding=(20, 8)
+            self.root, text="●  Ready", anchor="w", style="Status.TLabel"
         )
-        self.status.pack(fill="x")
+        self.status.pack(fill="x", side="bottom")
 
     def open_settings(self):
         """Show application information and common data-management actions."""
@@ -383,7 +425,7 @@ class CTFManager:
             font=("Segoe UI", 18, "bold")
         ).pack(anchor="w")
         ttk.Label(
-            outer, text="Version 4.8  |  Python desktop application"
+            outer, text=f"Version {APP_VERSION}  |  Python desktop application"
         ).pack(anchor="w", pady=(3, 16))
 
         appearance = ttk.LabelFrame(outer, text="Appearance", padding=12)
@@ -907,6 +949,7 @@ class CTFManager:
             rate = stats["solved"] / stats["total"] * 100
             self.category_performance.insert(
                 "", tk.END,
+                tags=("row_even" if len(self.category_performance.get_children()) % 2 == 0 else "row_odd",),
                 values=(category, stats["total"], stats["solved"], f"{rate:.1f}%")
             )
 
@@ -1028,8 +1071,11 @@ class CTFManager:
             ))
 
         leaderboard_rows.sort(key=lambda row: (row[0], str(row[1]).lower()))
-        for row in leaderboard_rows:
-            self.leaderboard.insert("", tk.END, values=row)
+        for index, row in enumerate(leaderboard_rows):
+            self.leaderboard.insert(
+                "", tk.END, tags=("row_even" if index % 2 == 0 else "row_odd",),
+                values=row
+            )
 
         categories = {}
         progress_counts = {}
@@ -1084,8 +1130,11 @@ class CTFManager:
         self.leaderboard_sort_reverse = reverse
 
         self.leaderboard.delete(*self.leaderboard.get_children())
-        for row in rows:
-            self.leaderboard.insert("", tk.END, values=row)
+        for index, row in enumerate(rows):
+            self.leaderboard.insert(
+                "", tk.END, tags=("row_even" if index % 2 == 0 else "row_odd",),
+                values=row
+            )
 
     def draw_analytics_chart(self, chart_key):
         """Draw a compact horizontal bar chart on a Tkinter Canvas."""
@@ -1804,18 +1853,27 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             row, column = divmod(index, 7)
             day_number = month_days[row][column] if row < len(month_days) else 0
             if not day_number:
-                label.config(text="", background="#f3f5f9", foreground="#64748b")
+                label.config(
+                    text="", background=self.colors["background"],
+                    foreground=self.colors["muted"], relief="flat",
+                    highlightthickness=0
+                )
                 continue
             day_date = month.replace(day=day_number)
             practiced = day_date in practiced_dates
             today = day_date == datetime.now().date()
             label.config(
                 text=str(day_number),
-                background="#c9f2d5" if practiced else "#ffffff",
-                foreground="#14532d" if practiced else "#172033",
-                relief="solid" if today else "flat",
-                highlightthickness=1 if today else 0,
-                highlightbackground="#3157d5"
+                background=(self.colors["success_soft"] if practiced
+                            else self.colors["surface"]),
+                foreground=(self.colors["success"] if practiced
+                            else self.colors["foreground"]),
+                relief="flat",
+                highlightthickness=2 if today else 1,
+                highlightbackground=(self.colors["accent"] if today
+                                     else self.colors["border"]),
+                highlightcolor=self.colors["accent"],
+                font=("Segoe UI", 10, "bold" if today or practiced else "normal")
             )
 
         today = datetime.now().date()
@@ -1998,6 +2056,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             competition = competition_names.get(session.get("competition_id"), "Unassigned")
             self.session_list.insert(
                 "", tk.END, iid=str(index),
+                tags=("row_even" if index % 2 == 0 else "row_odd",),
                 values=(
                     session.get("date", ""), session.get("duration", 0),
                     session.get("category", "General"), competition,
@@ -4670,8 +4729,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             progress = challenge.get(
                 "progress", "Solved" if challenge.get("flag", "").strip() else "Not Started"
             )
+            row_tags = ["row_even" if index % 2 == 0 else "row_odd"]
+            if challenge.get("progress") == "Solved" or challenge.get("flag", "").strip():
+                row_tags.append("row_solved")
             self.challenge_list.insert(
-                "", "end", iid=str(index),
+                "", "end", iid=str(index), tags=tuple(row_tags),
                 values=(
                     challenge.get("name", "Unnamed"),
                     challenge.get("category", "Uncategorised"),
