@@ -531,10 +531,28 @@ class CTFManager:
 
         imported = []
         errors = []
+        duplicate_count = 0
+        seen_challenges = set()
         competition_lookup = {
             competition.get("name", "").strip().casefold(): competition.get("id", "")
             for competition in self.data["competitions"]
         }
+
+        def challenge_key(name, category, competition_id):
+            """Create a consistent identity key for duplicate detection."""
+            return (
+                name.strip().casefold(),
+                category.strip().casefold(),
+                competition_id or ""
+            )
+
+        for challenge in self.data["challenges"]:
+            existing_competition_id = challenge.get("competition_id", "")
+            seen_challenges.add(challenge_key(
+                challenge.get("name", ""),
+                challenge.get("category", ""),
+                existing_competition_id
+            ))
 
         try:
             with Path(file_path).open("r", newline="", encoding="utf-8-sig") as file:
@@ -576,6 +594,12 @@ class CTFManager:
 
                     competition_name = normalized.get("competition", "").casefold()
                     competition_id = competition_lookup.get(competition_name, "")
+                    key = challenge_key(name, category, competition_id)
+                    if key in seen_challenges:
+                        duplicate_count += 1
+                        continue
+                    seen_challenges.add(key)
+
                     progress = normalized.get("progress", "Not Started") or "Not Started"
                     if progress not in ("Not Started", "In Progress", "Stuck", "Solved"):
                         progress = "Not Started"
@@ -615,14 +639,16 @@ class CTFManager:
             return
 
         if not imported:
-            summary = "No valid challenges were found in the CSV file."
+            summary = "No new challenges were imported."
+            summary += f"\\nDuplicate rows skipped: {duplicate_count}"
             if errors:
-                summary += "\\n\\n" + "\\n".join(errors[:8])
+                summary += "\\n\\nInvalid rows:\\n" + "\\n".join(errors[:8])
             messagebox.showwarning("Nothing imported", summary, parent=self.root)
             return
 
         confirmation = (
-            f"Import {len(imported)} challenge(s)?\\n\\n"
+            f"Import {len(imported)} new challenge(s)?\\n\\n"
+            f"Duplicate rows to skip: {duplicate_count}\\n"
             f"Invalid rows to skip: {len(errors)}\\n"
             "Existing challenges will not be changed."
         )
@@ -636,8 +662,10 @@ class CTFManager:
 
         self.status.config(text=f"Imported {len(imported)} challenges from CSV.")
         summary = f"Successfully imported {len(imported)} challenge(s)."
+        summary += f"\\nDuplicate rows skipped: {duplicate_count}"
+        summary += f"\\nInvalid rows skipped: {len(errors)}"
         if errors:
-            summary += f"\\n\\nSkipped {len(errors)} invalid row(s):\\n" + "\\n".join(errors[:8])
+            summary += "\\n\\nInvalid row details:\\n" + "\\n".join(errors[:8])
             if len(errors) > 8:
                 summary += f"\\n...and {len(errors) - 8} more."
         messagebox.showinfo("CSV import complete", summary, parent=self.root)
