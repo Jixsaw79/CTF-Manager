@@ -13,7 +13,8 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
 - Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 - Flag Vault for searching captured flags by challenge, category, or competition; flag values are hidden by default and can be revealed or copied from the vault.
-- Challenge Review Tracker: record the last attempt, schedule the next review by interval or date, and filter overdue, due-today, upcoming, and unscheduled challenges. Review history is retained for each challenge.\n- Ordered challenge learning paths: create named study routes, add challenges, reorder them, and track which paths include a selected challenge.
+- Challenge Review Tracker: record the last attempt, schedule the next review by interval or date, and filter overdue, due-today, upcoming, and unscheduled challenges. Review history is retained for each challenge.
+- Ordered challenge learning paths: create named study routes, add challenges, reorder them, and track which paths include a selected challenge.
 - Challenge prerequisites: select one or more challenges that should be completed first; prerequisite links appear in challenge details and circular dependencies are blocked.
 - Custom challenge collections: create named groups, assign multiple collections to a challenge, filter the challenge list by collection, and delete a collection without deleting its challenges.
 - Challenge archive and restore: hide older challenges from the active list without deleting their flags, writeups, attachments, favorites, or practice history; switch between Active, Archived, and All views.
