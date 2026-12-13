@@ -238,7 +238,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=4, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=6, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -373,6 +373,22 @@ class CTFManager:
         else:
             competition_combo.current(0)
 
+        ttk.Label(frame, text="Captured flag").grid(
+            row=4, column=0, sticky="w", pady=6
+        )
+        flag_entry = ttk.Entry(frame, width=35)
+        flag_entry.grid(row=4, column=1, pady=6)
+
+        ttk.Label(frame, text="Writeup / notes").grid(
+            row=5, column=0, sticky="nw", pady=6
+        )
+        writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
+        writeup_text.grid(row=5, column=1, pady=6)
+
+        if existing:
+            flag_entry.insert(0, existing.get("flag", ""))
+            writeup_text.insert("1.0", existing.get("writeup", ""))
+
         def save_challenge():
             name = name_entry.get().strip()
             category = category_entry.get().strip()
@@ -407,7 +423,9 @@ class CTFManager:
                 "name": name,
                 "category": category,
                 "points": points,
-                "competition_id": competition_id
+                "competition_id": competition_id,
+                "flag": flag_entry.get().strip(),
+                "writeup": writeup_text.get("1.0", "end").strip()
             }
 
             if existing is None:
@@ -480,7 +498,8 @@ class CTFManager:
                 f"{challenge.get('name', 'Unnamed')}  |  "
                 f"{challenge.get('category', 'Uncategorised')}  |  "
                 f"{challenge.get('points', 0)} points  |  "
-                f"{competition_name}"
+                f"{competition_name}  |  "
+                f"{'Flag captured' if challenge.get('flag') else 'No flag'}"
             )
             self.challenge_list.insert(tk.END, item)
 
