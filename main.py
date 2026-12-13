@@ -167,6 +167,37 @@ def save_data(data):
             temporary_file.unlink()
 
 
+def enable_windows_dpi_awareness():
+    """Tell Windows to render the interface at the monitor's native DPI."""
+    if sys.platform != "win32":
+        return
+
+    try:
+        import ctypes
+
+        # Per-monitor v2 keeps text and controls crisp at 125%, 150%, etc.
+        user32 = ctypes.windll.user32
+        try:
+            user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+            return
+        except (AttributeError, OSError):
+            pass
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+            return
+        except (AttributeError, OSError):
+            pass
+
+        try:
+            user32.SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+    except (AttributeError, OSError):
+        # DPI APIs are not available on every Windows version.
+        pass
+
+
 class CTFManager:
     def __init__(self, root):
         self.root = root
@@ -201,31 +232,31 @@ class CTFManager:
             pass
 
         palettes = {
-            "Light": {
-                "background": "#f4f6fb", "surface": "#ffffff",
-                "surface_alt": "#f8faff", "foreground": "#182338",
-                "muted": "#66748b", "accent": "#3659d9",
-                "accent_hover": "#2948bd", "accent_soft": "#e9eeff",
-                "border": "#dfe5ef", "hover": "#edf1f8",
-                "pressed": "#e2e8f5", "tab": "#e9edf5",
-                "selected": "#dce5ff", "bar": "#e7ebf2",
-                "chart": "#4b6fe8", "success": "#16845b",
-                "success_soft": "#e4f5ed", "danger": "#c34250",
-                "danger_soft": "#ffedf0", "warning": "#a66b12",
-                "warning_soft": "#fff4dc", "header": "#ffffff"
+    "Light": {
+                "background": "#eef2f9", "surface": "#ffffff",
+                "surface_alt": "#f3f6fc", "foreground": "#15223a",
+                "muted": "#5d6c84", "accent": "#315be8",
+                "accent_hover": "#2447c7", "accent_soft": "#e3eaff",
+                "border": "#d5deec", "hover": "#e8eef8",
+                "pressed": "#dce5f5", "tab": "#e2e9f5",
+                "selected": "#d5e1ff", "bar": "#dce4f0",
+                "chart": "#4169f5", "success": "#087f5b",
+                "success_soft": "#dcf5e9", "danger": "#bd3448",
+                "danger_soft": "#ffeaee", "warning": "#98600a",
+                "warning_soft": "#fff1d2", "header": "#14213b"
             },
             "Dark": {
-                "background": "#111722", "surface": "#1b2534",
-                "surface_alt": "#202c3d", "foreground": "#edf2fa",
-                "muted": "#a1aec2", "accent": "#89a4ff",
-                "accent_hover": "#a6b9ff", "accent_soft": "#293858",
-                "border": "#344257", "hover": "#29364a",
-                "pressed": "#34445d", "tab": "#202c3d",
-                "selected": "#35496e", "bar": "#344257",
-                "chart": "#89a4ff", "success": "#54c99a",
-                "success_soft": "#203e38", "danger": "#ff8993",
-                "danger_soft": "#492d38", "warning": "#edbd65",
-                "warning_soft": "#493d2a", "header": "#1b2534"
+                "background": "#0d1420", "surface": "#182437",
+                "surface_alt": "#1d2c42", "foreground": "#f1f5fc",
+                "muted": "#aab8ce", "accent": "#91adff",
+                "accent_hover": "#b0c3ff", "accent_soft": "#2a3d63",
+                "border": "#354760", "hover": "#263852",
+                "pressed": "#344968", "tab": "#1c2a3e",
+                "selected": "#354d78", "bar": "#344760",
+                "chart": "#91adff", "success": "#59d6a5",
+                "success_soft": "#1c453c", "danger": "#ff8998",
+                "danger_soft": "#4a2b3a", "warning": "#f3c36b",
+                "warning_soft": "#493b27", "header": "#080f1b"
             }
         }
         theme_name = self.data.get("settings", {}).get("theme", "Light")
@@ -252,9 +283,9 @@ class CTFManager:
         style.configure("Surface.TFrame", background=c["surface"])
         style.configure("TLabel", background=c["background"], foreground=c["foreground"])
         style.configure("Muted.TLabel", background=c["background"], foreground=c["muted"])
-        style.configure("Header.TLabel", background=c["header"], foreground=c["foreground"])
-        style.configure("Brand.TLabel", background=c["header"], foreground=c["accent"],
-                        font=("Segoe UI", 23, "bold"))
+        style.configure("Header.TLabel", background=c["header"], foreground="#e8eefb")
+        style.configure("Brand.TLabel", background=c["header"], foreground="#9db5ff",
+                        font=("Segoe UI", 25, "bold"))
         style.configure("PageTitle.TLabel", background=c["background"],
                         foreground=c["foreground"], font=("Segoe UI", 17, "bold"))
         style.configure("Metric.TLabel", background=c["surface"],
@@ -323,12 +354,12 @@ class CTFManager:
                   selectforeground=[("readonly", "#ffffff")])
         style.configure("TSpinbox", padding=7, fieldbackground=c["surface"],
                         foreground=c["foreground"], bordercolor=c["border"])
-        style.configure("Treeview", rowheight=34, background=c["surface"],
+        style.configure("Treeview", rowheight=38, background=c["surface"],
                         fieldbackground=c["surface"], foreground=c["foreground"],
-                        bordercolor=c["border"], relief="flat", font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", padding=(10, 10),
-                        background=c["tab"], foreground=c["muted"],
-                        font=("Segoe UI", 9, "bold"), relief="flat")
+                        bordercolor=c["border"], relief="flat", font=("Segoe UI", 10))
+        style.configure("Treeview.Heading", padding=(12, 12),
+                        background=c["tab"], foreground=c["foreground"],
+                        font=("Segoe UI", 10, "bold"), relief="flat")
         style.map("Treeview.Heading", background=[("active", c["hover"])],
                   foreground=[("active", c["foreground"])])
         style.map("Treeview", background=[("selected", c["selected"])],
@@ -345,6 +376,7 @@ class CTFManager:
                         foreground=c["foreground"])
         style.map("TCheckbutton", foreground=[("active", c["accent"])])
         style.configure("TSeparator", background=c["border"])
+        style.configure("AccentLine.TFrame", background=c["accent"])
 
         for widget in self._walk_widgets(self.root):
             try:
@@ -404,6 +436,7 @@ class CTFManager:
     def create_interface(self):
         header = ttk.Frame(self.root, padding=(28, 20), style="Header.TFrame")
         header.pack(fill="x")
+        ttk.Frame(self.root, height=3, style="AccentLine.TFrame").pack(fill="x")
 
         brand = ttk.Frame(header, style="Header.TFrame")
         brand.pack(side="left", fill="x", expand=True)
@@ -4830,6 +4863,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.show_challenge_details()
 
 if __name__ == "__main__":
+    enable_windows_dpi_awareness()
     window = tk.Tk()
     app = CTFManager(window)
     window.mainloop()
