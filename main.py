@@ -22,6 +22,7 @@ def load_data():
         data.setdefault("competitions", [])
         data.setdefault("challenges", [])
         data.setdefault("categories", [])
+        data.setdefault("sessions", [])
         # Rebuild category names from saved challenges as a migration safeguard.
         for challenge in data["challenges"]:
             category = challenge.get("category", "").strip()
@@ -205,13 +206,16 @@ class CTFManager:
         self.dashboard_tab = ttk.Frame(notebook, padding=15)
         self.competition_tab = ttk.Frame(notebook, padding=15)
         self.challenge_tab = ttk.Frame(notebook, padding=15)
+        self.session_tab = ttk.Frame(notebook, padding=15)
         notebook.add(self.dashboard_tab, text="Dashboard")
         notebook.add(self.competition_tab, text="Competitions")
         notebook.add(self.challenge_tab, text="Challenges")
+        notebook.add(self.session_tab, text="Practice Sessions")
 
         self.create_dashboard_tab()
         self.create_competition_tab()
         self.create_challenge_tab()
+        self.create_session_tab()
 
         self.status = ttk.Label(
             self.root, text="Ready", anchor="w", padding=(20, 8)
@@ -1047,6 +1051,7 @@ class CTFManager:
         restored_data.setdefault("competitions", [])
         restored_data.setdefault("challenges", [])
         restored_data.setdefault("categories", [])
+        restored_data.setdefault("sessions", [])
         for challenge in restored_data["challenges"]:
             category = challenge.get("category", "").strip()
             if category and category.casefold() not in {
@@ -1056,8 +1061,10 @@ class CTFManager:
         if (
             not isinstance(restored_data["competitions"], list)
             or not isinstance(restored_data["challenges"], list)
+            or not isinstance(restored_data["sessions"], list)
             or not all(isinstance(item, dict) for item in restored_data["competitions"])
             or not all(isinstance(item, dict) for item in restored_data["challenges"])
+            or not all(isinstance(item, dict) for item in restored_data["sessions"])
         ):
             messagebox.showerror(
                 "Invalid backup",
@@ -1099,6 +1106,173 @@ class CTFManager:
             "Restore complete",
             "Your backup has been restored successfully.",
             parent=self.root
+        )
+
+
+    def create_session_tab(self):
+        """Create the practice-session tracker."""
+        heading = ttk.Frame(self.session_tab)
+        heading.pack(fill="x", pady=(0, 12))
+        ttk.Label(
+            heading, text="Practice Session History",
+            font=("Segoe UI", 15, "bold")
+        ).pack(side="left")
+        self.session_summary = ttk.Label(heading, text="0 sessions · 0.0 hours")
+        self.session_summary.pack(side="right")
+
+        toolbar = ttk.Frame(self.session_tab)
+        toolbar.pack(fill="x", pady=(0, 10))
+        ttk.Button(
+            toolbar, text="Add Session", style="Accent.TButton",
+            command=self.add_session
+        ).pack(side="left")
+        ttk.Button(
+            toolbar, text="Delete Selected", command=self.delete_session
+        ).pack(side="left", padx=8)
+
+        columns = ("date", "duration", "category", "competition", "notes")
+        self.session_list = ttk.Treeview(
+            self.session_tab, columns=columns, show="headings",
+            selectmode="browse"
+        )
+        headings = {
+            "date": ("Date", 115), "duration": ("Duration (minutes)", 135),
+            "category": ("Category", 140), "competition": ("Competition", 190),
+            "notes": ("Notes", 350)
+        }
+        for column, (label, width) in headings.items():
+            self.session_list.heading(column, text=label)
+            self.session_list.column(
+                column, width=width,
+                anchor="w" if column in ("date", "category", "competition", "notes") else "center"
+            )
+        self.session_list.pack(fill="both", expand=True)
+        ttk.Label(
+            self.session_tab,
+            text="Record focused CTF practice, revision, or lab time. Sessions are saved locally.",
+            foreground="#64748b"
+        ).pack(anchor="w", pady=(10, 0))
+
+    def add_session(self):
+        """Collect and save one practice session."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Add Practice Session")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(frame, text="Date (YYYY-MM-DD)").grid(row=0, column=0, sticky="w", pady=6)
+        date_entry = ttk.Entry(frame, width=32)
+        date_entry.grid(row=0, column=1, pady=6)
+        date_entry.insert(0, datetime.now().strftime("%Y-%m-%d"))
+
+        ttk.Label(frame, text="Duration (minutes)").grid(row=1, column=0, sticky="w", pady=6)
+        duration_entry = ttk.Entry(frame, width=32)
+        duration_entry.grid(row=1, column=1, pady=6)
+
+        ttk.Label(frame, text="Category").grid(row=2, column=0, sticky="w", pady=6)
+        category_combo = ttk.Combobox(
+            frame, width=29,
+            values=sorted(self.data.get("categories", []), key=str.casefold)
+        )
+        category_combo.grid(row=2, column=1, pady=6)
+
+        ttk.Label(frame, text="Competition").grid(row=3, column=0, sticky="w", pady=6)
+        competition_names = ["No competition"] + [
+            item.get("name", "Unnamed competition") for item in self.data["competitions"]
+        ]
+        competition_combo = ttk.Combobox(
+            frame, width=29, values=competition_names, state="readonly"
+        )
+        competition_combo.grid(row=3, column=1, pady=6)
+        competition_combo.current(0)
+
+        ttk.Label(frame, text="Notes").grid(row=4, column=0, sticky="nw", pady=6)
+        notes_text = tk.Text(frame, width=32, height=5, wrap="word")
+        notes_text.grid(row=4, column=1, pady=6)
+
+        def save_session():
+            session_date = date_entry.get().strip()
+            try:
+                datetime.strptime(session_date, "%Y-%m-%d")
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid date", "Enter the date in YYYY-MM-DD format.", parent=dialog
+                )
+                return
+            try:
+                duration = int(duration_entry.get().strip())
+                if duration <= 0:
+                    raise ValueError
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid duration", "Duration must be a positive whole number of minutes.",
+                    parent=dialog
+                )
+                return
+
+            selected = competition_combo.current()
+            competition_id = (
+                self.data["competitions"][selected - 1]["id"] if selected > 0 else ""
+            )
+            session = {
+                "id": uuid.uuid4().hex,
+                "date": session_date,
+                "duration": duration,
+                "category": category_combo.get().strip() or "General",
+                "competition_id": competition_id,
+                "notes": notes_text.get("1.0", "end").strip()
+            }
+            self.data.setdefault("sessions", []).append(session)
+            if self.save_and_refresh():
+                self.status.config(text=f"Recorded {duration} minutes of practice.")
+                dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=5, column=1, sticky="e", pady=(10, 0))
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(buttons, text="Save Session", command=save_session).pack(side="right")
+        duration_entry.focus_set()
+
+    def delete_session(self):
+        """Delete the selected practice session."""
+        selected = self.session_list.selection()
+        if not selected:
+            messagebox.showinfo("Select a session", "Choose a practice session to delete.")
+            return
+        session = self.visible_sessions[int(selected[0])]
+        if not messagebox.askyesno("Delete session", "Delete the selected practice session?"):
+            return
+        self.data["sessions"].remove(session)
+        if self.save_and_refresh():
+            self.status.config(text="Practice session deleted.")
+
+    def refresh_sessions(self):
+        """Refresh session history and total practice time."""
+        sessions = self.data.setdefault("sessions", [])
+        self.visible_sessions = sorted(
+            sessions, key=lambda item: item.get("date", ""), reverse=True
+        )
+        self.session_list.delete(*self.session_list.get_children())
+        competition_names = {
+            item.get("id"): item.get("name", "Unnamed competition")
+            for item in self.data["competitions"]
+        }
+        for index, session in enumerate(self.visible_sessions):
+            competition = competition_names.get(session.get("competition_id"), "Unassigned")
+            self.session_list.insert(
+                "", tk.END, iid=str(index),
+                values=(
+                    session.get("date", ""), session.get("duration", 0),
+                    session.get("category", "General"), competition,
+                    session.get("notes", "")
+                )
+            )
+        total_minutes = sum(int(item.get("duration", 0)) for item in sessions)
+        self.session_summary.config(
+            text=f"{len(sessions)} sessions · {total_minutes / 60:.1f} hours"
         )
 
     def create_competition_tab(self):
@@ -1965,6 +2139,7 @@ class CTFManager:
         self.filter_challenges()
         self.show_competition_details()
         self.refresh_dashboard()
+        self.refresh_sessions()
 
     def clear_challenge_filters(self):
         """Reset the search box and both challenge filters."""
