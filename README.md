@@ -11,7 +11,7 @@ A desktop application for keeping track of Capture The Flag (CTF) competitions a
 - Personalized challenge recommendations ranked by category performance, priority, difficulty, and points, with direct access to each recommended challenge workspace.
 - Competition Mode with per-competition challenge progress, solved and remaining counts, available points, category/status filters, and direct workspace access.
 - Flag Vault for searching captured flags by challenge, category, or competition; flag values are hidden by default and can be revealed or copied from the vault.
-- Category-based challenge templates for Web, Forensics, Cryptography, Reverse Engineering, OSINT, Pwn, and Misc; templates prefill suggested points, difficulty, tags, and a structured writeup outline.
+- Exportable HTML performance report with competition history, challenge results, category performance, points, and practice statistics; designed for printing or saving as PDF, and excludes captured flag values and writeups.\n- Category-based challenge templates for Web, Forensics, Cryptography, Reverse Engineering, OSINT, Pwn, and Misc; templates prefill suggested points, difficulty, tags, and a structured writeup outline.
 
 - Study goals: set weekly practice-hour and daily practice-minute targets, with live progress bars calculated from logged sessions.
 
@@ -72,4 +72,4 @@ The application creates `ctf_data.json` automatically when data is first saved. 
 
 ## Project status
 
-Early development — Version 3.8.
+Early development — Version 3.9.
