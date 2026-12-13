@@ -307,7 +307,7 @@ class CTFManager:
             font=("Segoe UI", 18, "bold")
         ).pack(anchor="w")
         ttk.Label(
-            outer, text="Version 4.7  |  Python desktop application"
+            outer, text="Version 4.8  |  Python desktop application"
         ).pack(anchor="w", pady=(3, 16))
 
         appearance = ttk.LabelFrame(outer, text="Appearance", padding=12)
@@ -2104,6 +2104,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             command=self.manage_learning_paths
         ).pack(side="left", padx=8)
 
+        ttk.Button(
+            toolbar, text="Review Tracker",
+            command=self.open_review_tracker
+        ).pack(side="left", padx=8)
+
         search_frame = ttk.Frame(self.challenge_tab)
         search_frame.pack(fill="x", pady=(0, 8))
 
@@ -2799,7 +2804,9 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
                 f"Archive status\n{'Archived' if challenge.get('archived', False) else 'Active'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
-                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"                f"Learning paths\n{', '.join(
+                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"                f"Last attempted\n{challenge.get('last_reviewed', 'Not recorded')}\n\n"
+                f"Next review\n{challenge.get('next_review', 'Not scheduled')}\n\n"
+                f"Learning paths\n{', '.join(
                     path.get('name', 'Unnamed path')
                     for path in self.data.get('learning_paths', [])
                     if challenge.get('id') in path.get('challenge_ids', [])
@@ -3920,6 +3927,197 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         self.show_competition_details()
         self.refresh_dashboard()
         self.refresh_sessions()
+
+    def open_review_tracker(self):
+        """Track challenge attempts and schedule future reviews."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Challenge Review Tracker")
+        dialog.geometry("850x590")
+        dialog.minsize(700, 480)
+        dialog.transient(self.root)
+
+        outer = ttk.Frame(dialog, padding=16)
+        outer.pack(fill="both", expand=True)
+        ttk.Label(
+            outer, text="Challenge Review Tracker",
+            font=("Segoe UI", 17, "bold")
+        ).pack(anchor="w")
+        ttk.Label(
+            outer,
+            text="Record when you last attempted a challenge and schedule when to revisit it.",
+            wraplength=800
+        ).pack(anchor="w", pady=(4, 12))
+
+        filter_row = ttk.Frame(outer)
+        filter_row.pack(fill="x", pady=(0, 8))
+        ttk.Label(filter_row, text="Show").pack(side="left")
+        filter_var = tk.StringVar(value="All challenges")
+        filter_combo = ttk.Combobox(
+            filter_row, textvariable=filter_var,
+            values=["All challenges", "Due for review", "Upcoming", "Not scheduled"],
+            state="readonly", width=20
+        )
+        filter_combo.pack(side="left", padx=8)
+
+        columns = ("challenge", "last", "next", "status")
+        table = ttk.Treeview(
+            outer, columns=columns, show="headings", height=15,
+            selectmode="browse"
+        )
+        for column, heading, width in [
+            ("challenge", "Challenge", 310),
+            ("last", "Last Attempted", 145),
+            ("next", "Next Review", 145),
+            ("status", "Review Status", 150)
+        ]:
+            table.heading(column, text=heading)
+            table.column(column, width=width, anchor="w")
+        table.pack(fill="both", expand=True)
+
+        def review_status(challenge):
+            next_date = challenge.get("next_review", "").strip()
+            if not next_date:
+                return "Not scheduled"
+            try:
+                due_date = datetime.strptime(next_date, "%Y-%m-%d").date()
+            except ValueError:
+                return "Invalid date"
+            today = datetime.now().date()
+            if due_date < today:
+                return "Overdue"
+            if due_date == today:
+                return "Due today"
+            return "Upcoming"
+
+        def refresh_table():
+            for item in table.get_children():
+                table.delete(item)
+            today = datetime.now().date()
+            for challenge in self.data.get("challenges", []):
+                status = review_status(challenge)
+                selected_filter = filter_var.get()
+                if selected_filter == "Due for review" and status not in ("Overdue", "Due today"):
+                    continue
+                if selected_filter == "Upcoming" and status != "Upcoming":
+                    continue
+                if selected_filter == "Not scheduled" and status != "Not scheduled":
+                    continue
+                table.insert(
+                    "", "end", iid=challenge.get("id"),
+                    values=(
+                        challenge.get("name", "Unnamed"),
+                        challenge.get("last_reviewed", "—") or "—",
+                        challenge.get("next_review", "—") or "—",
+                        status
+                    )
+                )
+
+        filter_combo.bind("<<ComboboxSelected>>", lambda event: refresh_table())
+        refresh_table()
+
+        schedule_frame = ttk.LabelFrame(
+            outer, text="Review schedule", padding=10
+        )
+        schedule_frame.pack(fill="x", pady=(12, 8))
+        ttk.Label(schedule_frame, text="Review again in").pack(side="left")
+        interval_var = tk.StringVar(value="7 days")
+        interval_combo = ttk.Combobox(
+            schedule_frame, textvariable=interval_var,
+            values=["1 day", "3 days", "7 days", "14 days", "30 days", "60 days", "90 days"],
+            state="readonly", width=12
+        )
+        interval_combo.pack(side="left", padx=8)
+        ttk.Label(
+            schedule_frame, text="Or set a date (YYYY-MM-DD)"
+        ).pack(side="left", padx=(12, 5))
+        date_entry = ttk.Entry(schedule_frame, width=13)
+        date_entry.pack(side="left")
+
+        def selected_challenge():
+            selection = table.selection()
+            if not selection:
+                messagebox.showinfo(
+                    "Select a challenge", "Choose a challenge from the table.",
+                    parent=dialog
+                )
+                return None
+            challenge_id = selection[0]
+            return next(
+                (item for item in self.data.get("challenges", [])
+                 if item.get("id") == challenge_id), None
+            )
+
+        def save_review(next_review):
+            challenge = selected_challenge()
+            if challenge is None:
+                return
+            today_text = datetime.now().date().isoformat()
+            challenge["last_reviewed"] = today_text
+            challenge["next_review"] = next_review
+            history = challenge.setdefault("review_history", [])
+            history.append({
+                "attempted_on": today_text,
+                "scheduled_for": next_review
+            })
+            if self.save_and_refresh():
+                refresh_table()
+                table.selection_set(challenge.get("id"))
+                messagebox.showinfo(
+                    "Review recorded",
+                    f"Recorded today's attempt. Next review: {next_review}.",
+                    parent=dialog
+                )
+
+        def mark_attempted():
+            try:
+                days = int(interval_var.get().split()[0])
+            except (ValueError, IndexError):
+                messagebox.showwarning(
+                    "Choose an interval", "Select a valid review interval.",
+                    parent=dialog
+                )
+                return
+            next_review = (datetime.now().date() + timedelta(days=days)).isoformat()
+            save_review(next_review)
+
+        def set_review_date():
+            date_text = date_entry.get().strip()
+            try:
+                parsed_date = datetime.strptime(date_text, "%Y-%m-%d").date()
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid date", "Enter the date in YYYY-MM-DD format.",
+                    parent=dialog
+                )
+                return
+            if parsed_date < datetime.now().date():
+                messagebox.showwarning(
+                    "Date has passed", "Choose today or a future date.",
+                    parent=dialog
+                )
+                return
+            challenge = selected_challenge()
+            if challenge is None:
+                return
+            challenge["next_review"] = parsed_date.isoformat()
+            if self.save_and_refresh():
+                refresh_table()
+                table.selection_set(challenge.get("id"))
+                date_entry.delete(0, tk.END)
+
+        actions = ttk.Frame(outer)
+        actions.pack(fill="x")
+        ttk.Button(
+            actions, text="Mark Attempted & Schedule",
+            command=mark_attempted
+        ).pack(side="left")
+        ttk.Button(
+            actions, text="Set Review Date",
+            command=set_review_date
+        ).pack(side="left", padx=8)
+        ttk.Button(
+            actions, text="Close", command=dialog.destroy
+        ).pack(side="right")
 
     def manage_learning_paths(self):
         """Create and maintain ordered challenge learning paths."""
