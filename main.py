@@ -281,8 +281,8 @@ class CTFManager:
             "total_teams", "solved_count", "total_points", "description"
         ]
         challenge_fields = [
-            "name", "category", "points", "competition",
-            "flag", "writeup"
+            "name", "category", "points", "difficulty", "priority",
+            "competition", "flag", "writeup"
         ]
 
         try:
@@ -798,6 +798,8 @@ class CTFManager:
                 f"Name\n{challenge.get('name', '—')}\n\n"
                 f"Category\n{challenge.get('category', '—')}\n\n"
                 f"Points\n{challenge.get('points', 0)}\n\n"
+                f"Difficulty\n{challenge.get('difficulty', 'Medium')}\n\n"
+                f"Priority\n{challenge.get('priority', 'Normal')}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
                 f"Writeup / notes\n{challenge.get('writeup') or 'No notes added'}"
@@ -875,17 +877,39 @@ class CTFManager:
         else:
             competition_combo.current(0)
 
-        ttk.Label(frame, text="Captured flag").grid(
+        ttk.Label(frame, text="Difficulty").grid(
             row=4, column=0, sticky="w", pady=6
         )
+        difficulty_combo = ttk.Combobox(
+            frame, width=32,
+            values=["Easy", "Medium", "Hard", "Insane"],
+            state="readonly"
+        )
+        difficulty_combo.grid(row=4, column=1, pady=6)
+        difficulty_combo.set(existing.get("difficulty", "Medium") if existing else "Medium")
+
+        ttk.Label(frame, text="Priority").grid(
+            row=5, column=0, sticky="w", pady=6
+        )
+        priority_combo = ttk.Combobox(
+            frame, width=32,
+            values=["Low", "Normal", "High"],
+            state="readonly"
+        )
+        priority_combo.grid(row=5, column=1, pady=6)
+        priority_combo.set(existing.get("priority", "Normal") if existing else "Normal")
+
+        ttk.Label(frame, text="Captured flag").grid(
+            row=6, column=0, sticky="w", pady=6
+        )
         flag_entry = ttk.Entry(frame, width=35)
-        flag_entry.grid(row=4, column=1, pady=6)
+        flag_entry.grid(row=6, column=1, pady=6)
 
         ttk.Label(frame, text="Writeup / notes").grid(
-            row=5, column=0, sticky="nw", pady=6
+            row=7, column=0, sticky="nw", pady=6
         )
         writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
-        writeup_text.grid(row=5, column=1, pady=6)
+        writeup_text.grid(row=7, column=1, pady=6)
 
         if existing:
             flag_entry.insert(0, existing.get("flag", ""))
@@ -925,6 +949,8 @@ class CTFManager:
                 "name": name,
                 "category": category,
                 "points": points,
+                "difficulty": difficulty_combo.get(),
+                "priority": priority_combo.get(),
                 "competition_id": competition_id,
                 "flag": flag_entry.get().strip(),
                 "writeup": writeup_text.get("1.0", "end").strip()
@@ -942,7 +968,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=6, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=8, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -1028,6 +1054,8 @@ class CTFManager:
             searchable_text = " ".join([
                 challenge.get("name", ""),
                 challenge.get("category", ""),
+                challenge.get("difficulty", "Medium"),
+                challenge.get("priority", "Normal"),
                 competition_name
             ]).lower()
 
@@ -1052,6 +1080,8 @@ class CTFManager:
                 f"{challenge.get('name', 'Unnamed')}  |  "
                 f"{challenge.get('category', 'Uncategorised')}  |  "
                 f"{challenge.get('points', 0)} points  |  "
+                f"{challenge.get('difficulty', 'Medium')}  |  "
+                f"{challenge.get('priority', 'Normal')} priority  |  "
                 f"{competition_name}  |  "
                 f"{'Flag captured' if challenge.get('flag') else 'No flag'}"
             )
