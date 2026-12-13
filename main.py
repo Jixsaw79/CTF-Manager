@@ -147,9 +147,14 @@ class CTFManager:
         ).pack(side="left")
 
         ttk.Button(
+            toolbar, text="Edit Selected",
+            command=self.edit_challenge
+        ).pack(side="left", padx=8)
+
+        ttk.Button(
             toolbar, text="Delete Selected",
             command=self.delete_challenge
-        ).pack(side="left", padx=8)
+        ).pack(side="left")
 
         list_frame = ttk.Frame(self.challenge_tab)
         list_frame.pack(fill="both", expand=True)
@@ -300,8 +305,23 @@ class CTFManager:
         self.competition_details.config(state="disabled")
 
     def add_challenge(self):
+        self.challenge_form("Add Challenge")
+
+    def edit_challenge(self):
+        selected = self.challenge_list.curselection()
+        if not selected:
+            messagebox.showinfo(
+                "Select a challenge", "Choose a challenge to edit."
+            )
+            return
+
+        challenge = self.data["challenges"][selected[0]]
+        self.challenge_form("Edit Challenge", challenge)
+
+    def challenge_form(self, title, existing=None):
+        """Open a form for adding or editing a challenge."""
         dialog = tk.Toplevel(self.root)
-        dialog.title("Add Challenge")
+        dialog.title(title)
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
@@ -338,7 +358,20 @@ class CTFManager:
             frame, width=32, values=competition_options, state="readonly"
         )
         competition_combo.grid(row=3, column=1, pady=6)
-        competition_combo.current(0)
+
+        if existing:
+            name_entry.insert(0, existing.get("name", ""))
+            category_entry.insert(0, existing.get("category", ""))
+            points_entry.insert(0, str(existing.get("points", "")))
+
+            current_competition = 0
+            for index, competition in enumerate(self.data["competitions"], start=1):
+                if competition.get("id") == existing.get("competition_id"):
+                    current_competition = index
+                    break
+            competition_combo.current(current_competition)
+        else:
+            competition_combo.current(0)
 
         def save_challenge():
             name = name_entry.get().strip()
@@ -370,14 +403,22 @@ class CTFManager:
             if selected_competition > 0:
                 competition_id = self.data["competitions"][selected_competition - 1]["id"]
 
-            self.data["challenges"].append({
+            challenge = {
                 "name": name,
                 "category": category,
                 "points": points,
                 "competition_id": competition_id
-            })
+            }
+
+            if existing is None:
+                self.data["challenges"].append(challenge)
+                action = "Added"
+            else:
+                existing.update(challenge)
+                action = "Updated"
+
             if self.save_and_refresh():
-                self.status.config(text=f"Added challenge: {name}")
+                self.status.config(text=f"{action} challenge: {name}")
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
