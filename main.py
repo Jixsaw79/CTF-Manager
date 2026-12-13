@@ -281,7 +281,7 @@ class CTFManager:
             "total_teams", "solved_count", "total_points", "description"
         ]
         challenge_fields = [
-            "name", "category", "points", "difficulty", "priority",
+            "name", "category", "points", "difficulty", "priority", "tags",
             "competition", "flag", "writeup"
         ]
 
@@ -306,8 +306,9 @@ class CTFManager:
                     row = {
                         field: challenge.get(field, "")
                         for field in challenge_fields
-                        if field != "competition"
+                        if field not in ("competition", "tags")
                     }
+                    row["tags"] = ", ".join(challenge.get("tags", []))
                     row["competition"] = competition_names.get(
                         challenge.get("competition_id"), "Unassigned"
                     )
@@ -913,19 +914,30 @@ class CTFManager:
         priority_combo.grid(row=5, column=1, pady=6)
         priority_combo.set(existing.get("priority", "Normal") if existing else "Normal")
 
-        ttk.Label(frame, text="Captured flag").grid(
+        ttk.Label(frame, text="Tags").grid(
             row=6, column=0, sticky="w", pady=6
         )
+        tags_entry = ttk.Entry(frame, width=35)
+        tags_entry.grid(row=6, column=1, pady=6)
+        ttk.Label(
+            frame, text="Separate tags with commas",
+            font=("Segoe UI", 8)
+        ).grid(row=7, column=1, sticky="w")
+
+        ttk.Label(frame, text="Captured flag").grid(
+            row=8, column=0, sticky="w", pady=6
+        )
         flag_entry = ttk.Entry(frame, width=35)
-        flag_entry.grid(row=6, column=1, pady=6)
+        flag_entry.grid(row=8, column=1, pady=6)
 
         ttk.Label(frame, text="Writeup / notes").grid(
-            row=7, column=0, sticky="nw", pady=6
+            row=9, column=0, sticky="nw", pady=6
         )
         writeup_text = tk.Text(frame, width=35, height=7, wrap="word")
-        writeup_text.grid(row=7, column=1, pady=6)
+        writeup_text.grid(row=9, column=1, pady=6)
 
         if existing:
+            tags_entry.insert(0, ", ".join(existing.get("tags", [])))
             flag_entry.insert(0, existing.get("flag", ""))
             writeup_text.insert("1.0", existing.get("writeup", ""))
 
@@ -965,6 +977,10 @@ class CTFManager:
                 "points": points,
                 "difficulty": difficulty_combo.get(),
                 "priority": priority_combo.get(),
+                "tags": list(dict.fromkeys(
+                    tag.strip() for tag in tags_entry.get().split(",")
+                    if tag.strip()
+                )),
                 "competition_id": competition_id,
                 "flag": flag_entry.get().strip(),
                 "writeup": writeup_text.get("1.0", "end").strip()
@@ -982,7 +998,7 @@ class CTFManager:
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=8, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=10, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
@@ -1070,6 +1086,7 @@ class CTFManager:
                 challenge.get("category", ""),
                 challenge.get("difficulty", "Medium"),
                 challenge.get("priority", "Normal"),
+                " ".join(challenge.get("tags", [])),
                 competition_name
             ]).lower()
 
@@ -1144,6 +1161,7 @@ class CTFManager:
                 f"{challenge.get('points', 0)} points  |  "
                 f"{challenge.get('difficulty', 'Medium')}  |  "
                 f"{challenge.get('priority', 'Normal')} priority  |  "
+                f"Tags: {', '.join(challenge.get('tags', [])) or 'None'}  |  "
                 f"{competition_name}  |  "
                 f"{'Flag captured' if challenge.get('flag') else 'No flag'}"
             )
