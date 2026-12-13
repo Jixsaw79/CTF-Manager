@@ -2794,7 +2794,11 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 f"Favorite\n{'Yes' if challenge.get('favorite', False) else 'No'}\n\n"
                 f"Archive status\n{'Archived' if challenge.get('archived', False) else 'Active'}\n\n"
                 f"Progress\n{challenge.get('progress', 'Solved' if challenge.get('flag', '').strip() else 'Not Started')}\n\n"
-                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"
+                f"Tags\n{', '.join(challenge.get('tags', [])) or 'None'}\n\n"                f"Collections\n{', '.join(challenge.get('collections', [])) or 'None'}\n\n"                f"Prerequisites\n{', '.join(
+                    next((item.get('name', 'Unnamed') for item in self.data.get('challenges', [])
+                          if item.get('id') == dependency_id), 'Missing challenge')
+                    for dependency_id in challenge.get('dependencies', [])
+                ) or 'None'}\n\n"
                 f"Attachments\n{', '.join(Path(path).name for path in challenge.get('attachments', [])) or 'None'}\n\n"
                 f"Competition\n{competition_name}\n\n"
                 f"Captured flag\n{challenge.get('flag') or 'Not captured'}\n\n"
@@ -3460,8 +3464,8 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(True, True)
-        dialog.geometry("620x760")
-        dialog.minsize(560, 650)
+        dialog.geometry("650x900")
+        dialog.minsize(580, 720)
 
         frame = ttk.Frame(dialog, padding=18)
         frame.pack(fill="both", expand=True)
@@ -3699,10 +3703,50 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             font=("Segoe UI", 8)
         ).grid(row=13, column=1, sticky="w")
 
+        ttk.Label(frame, text="Prerequisites").grid(
+            row=14, column=0, sticky="nw", pady=6
+        )
+        dependency_frame = ttk.Frame(frame)
+        dependency_frame.grid(row=14, column=1, sticky="ew", pady=6)
+        dependency_list = tk.Listbox(
+            dependency_frame, width=38, height=5,
+            selectmode="multiple", exportselection=False
+        )
+        dependency_scroll = ttk.Scrollbar(
+            dependency_frame, orient="vertical",
+            command=dependency_list.yview
+        )
+        dependency_list.configure(yscrollcommand=dependency_scroll.set)
+        dependency_list.pack(side="left", fill="both", expand=True)
+        dependency_scroll.pack(side="right", fill="y")
+        ttk.Label(
+            frame,
+            text="Select challenges that should be solved first (Ctrl-click for multiple).",
+            font=("Segoe UI", 8), wraplength=300
+        ).grid(row=15, column=1, sticky="w")
+
+        available_prerequisites = [
+            item for item in self.data.get("challenges", [])
+            if item is not existing and item.get("id")
+        ]
+        available_prerequisites.sort(
+            key=lambda item: item.get("name", "").casefold()
+        )
+        for prerequisite in available_prerequisites:
+            dependency_list.insert(
+                tk.END,
+                f"{prerequisite.get('name', 'Unnamed')} "
+                f"({prerequisite.get('category', 'Uncategorised')})"
+            )
+
         new_challenge_id = uuid.uuid4().hex
         if existing:
             tags_entry.insert(0, ", ".join(existing.get("tags", [])))
             collections_entry.insert(0, ", ".join(existing.get("collections", [])))
+            existing_dependencies = set(existing.get("dependencies", []))
+            for index, prerequisite in enumerate(available_prerequisites):
+                if prerequisite.get("id") in existing_dependencies:
+                    dependency_list.selection_set(index)
         elif template:
             tags_entry.insert(0, ", ".join(template.get("tags", [])))
             flag_entry.insert(0, existing.get("flag", ""))
@@ -3744,6 +3788,42 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
             if category.casefold() not in {item.casefold() for item in saved_categories}:
                 saved_categories.append(category)
 
+            selected_dependencies = [
+                available_prerequisites[index].get("id")
+                for index in dependency_list.curselection()
+            ]
+            challenge_id = existing.get("id", new_challenge_id) if existing else new_challenge_id
+            dependency_lookup = {
+                item.get("id"): item
+                for item in self.data.get("challenges", [])
+                if item.get("id")
+            }
+
+            def reaches_challenge(start_id, target_id, visited=None):
+                if start_id == target_id:
+                    return True
+                visited = visited or set()
+                if start_id in visited:
+                    return False
+                visited.add(start_id)
+                current = dependency_lookup.get(start_id, {})
+                return any(
+                    reaches_challenge(next_id, target_id, visited)
+                    for next_id in current.get("dependencies", [])
+                )
+
+            if any(
+                reaches_challenge(dependency_id, challenge_id)
+                for dependency_id in selected_dependencies
+            ):
+                messagebox.showwarning(
+                    "Circular prerequisite",
+                    "These prerequisites would create a dependency cycle. "
+                    "Remove the conflicting selection and try again.",
+                    parent=dialog
+                )
+                return
+
             challenge = {
                 "id": existing.get("id", new_challenge_id) if existing else new_challenge_id,
                 "attachments": attachment_paths.copy(),
@@ -3761,6 +3841,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                     item.strip() for item in collections_entry.get().split(",")
                     if item.strip()
                 )),
+                "dependencies": selected_dependencies,
                 "competition_id": competition_id,
                 "flag": flag_entry.get().strip(),
                 "writeup": writeup_text.get("1.0", "end").strip()
@@ -3778,7 +3859,7 @@ th{{background:#eef2f8}} @media print{{body{{margin:16mm}}.cards{{break-inside:a
                 dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=14, column=1, sticky="e", pady=(12, 0))
+        buttons.grid(row=16, column=1, sticky="e", pady=(12, 0))
         ttk.Button(
             buttons, text="Cancel", command=dialog.destroy
         ).pack(side="right", padx=(8, 0))
