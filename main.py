@@ -1,3 +1,4 @@
+import calendar
 import csv
 import json
 from datetime import datetime, timedelta
@@ -1246,6 +1247,127 @@ class CTFManager:
         )
 
 
+
+    def create_practice_calendar(self):
+        """Create a monthly calendar highlighting days with logged practice."""
+        calendar_frame = ttk.LabelFrame(
+            self.session_tab, text="Practice Calendar", padding=10
+        )
+        calendar_frame.pack(fill="x", pady=(0, 12))
+
+        header = ttk.Frame(calendar_frame)
+        header.pack(fill="x")
+        ttk.Button(
+            header, text="‹", width=3,
+            command=lambda: self.change_calendar_month(-1)
+        ).pack(side="left")
+        self.calendar_month_label = ttk.Label(
+            header, text="", font=("Segoe UI", 11, "bold")
+        )
+        self.calendar_month_label.pack(side="left", expand=True)
+        ttk.Button(
+            header, text="›", width=3,
+            command=lambda: self.change_calendar_month(1)
+        ).pack(side="right")
+
+        self.calendar_grid = ttk.Frame(calendar_frame)
+        self.calendar_grid.pack(fill="x", pady=(8, 0))
+        self.calendar_month = datetime.now().date().replace(day=1)
+        self.calendar_day_labels = []
+        weekdays = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        for column, day_name in enumerate(weekdays):
+            ttk.Label(
+                self.calendar_grid, text=day_name, anchor="center",
+                font=("Segoe UI", 9, "bold")
+            ).grid(row=0, column=column, sticky="nsew", padx=2, pady=2)
+            self.calendar_grid.columnconfigure(column, weight=1)
+        for row in range(1, 7):
+            for column in range(7):
+                day_label = tk.Label(
+                    self.calendar_grid, text="", anchor="center",
+                    width=5, padx=4, pady=5,
+                    background="#ffffff", foreground="#172033",
+                    relief="flat"
+                )
+                day_label.grid(
+                    row=row, column=column, sticky="nsew", padx=2, pady=2
+                )
+                self.calendar_day_labels.append(day_label)
+
+        self.streak_summary = ttk.Label(
+            calendar_frame, text="Current streak: 0 days · Best streak: 0 days"
+        )
+        self.streak_summary.pack(anchor="w", pady=(8, 0))
+
+    def change_calendar_month(self, offset):
+        """Move the practice calendar by one month."""
+        year = self.calendar_month.year
+        month = self.calendar_month.month + offset
+        if month < 1:
+            year -= 1
+            month = 12
+        elif month > 12:
+            year += 1
+            month = 1
+        self.calendar_month = self.calendar_month.replace(
+            year=year, month=month, day=1
+        )
+        self.refresh_practice_calendar()
+
+    def refresh_practice_calendar(self):
+        """Highlight practice days and calculate current and best streaks."""
+        month = self.calendar_month
+        self.calendar_month_label.config(text=month.strftime("%B %Y"))
+        practiced_dates = set()
+        for session in self.data.get("sessions", []):
+            try:
+                practiced_dates.add(
+                    datetime.strptime(session.get("date", ""), "%Y-%m-%d").date()
+                )
+            except (TypeError, ValueError):
+                continue
+
+        month_days = calendar.monthcalendar(month.year, month.month)
+        for index, label in enumerate(self.calendar_day_labels):
+            row, column = divmod(index, 7)
+            day_number = month_days[row][column] if row < len(month_days) else 0
+            if not day_number:
+                label.config(text="", background="#f3f5f9", foreground="#64748b")
+                continue
+            day_date = month.replace(day=day_number)
+            practiced = day_date in practiced_dates
+            today = day_date == datetime.now().date()
+            label.config(
+                text=str(day_number),
+                background="#c9f2d5" if practiced else "#ffffff",
+                foreground="#14532d" if practiced else "#172033",
+                relief="solid" if today else "flat",
+                highlightthickness=1 if today else 0,
+                highlightbackground="#3157d5"
+            )
+
+        today = datetime.now().date()
+        current_streak = 0
+        check_date = today
+        while check_date in practiced_dates:
+            current_streak += 1
+            check_date -= timedelta(days=1)
+
+        best_streak = 0
+        running_streak = 0
+        previous_date = None
+        for practiced_date in sorted(practiced_dates):
+            if previous_date and practiced_date == previous_date + timedelta(days=1):
+                running_streak += 1
+            else:
+                running_streak = 1
+            best_streak = max(best_streak, running_streak)
+            previous_date = practiced_date
+
+        self.streak_summary.config(
+            text=f"Current streak: {current_streak} days · Best streak: {best_streak} days"
+        )
+
     def create_session_tab(self):
         """Create the practice-session tracker."""
         heading = ttk.Frame(self.session_tab)
@@ -1256,6 +1378,8 @@ class CTFManager:
         ).pack(side="left")
         self.session_summary = ttk.Label(heading, text="0 sessions · 0.0 hours")
         self.session_summary.pack(side="right")
+
+        self.create_practice_calendar()
 
         toolbar = ttk.Frame(self.session_tab)
         toolbar.pack(fill="x", pady=(0, 10))
@@ -1389,6 +1513,7 @@ class CTFManager:
     def refresh_sessions(self):
         """Refresh session history and total practice time."""
         sessions = self.data.setdefault("sessions", [])
+        self.refresh_practice_calendar()
         self.visible_sessions = sorted(
             sessions, key=lambda item: item.get("date", ""), reverse=True
         )
