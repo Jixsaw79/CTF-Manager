@@ -1,6 +1,6 @@
 import csv
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 import uuid
 import shutil
 import webbrowser
@@ -14,7 +14,7 @@ DATA_FILE = Path("ctf_data.json")
 def load_data():
     """Load saved competitions and challenges."""
     if not DATA_FILE.exists():
-        return {"competitions": [], "challenges": [], "categories": []}
+        return {"competitions": [], "challenges": [], "categories": [], "sessions": [], "goals": {"weekly_hours": 5, "daily_minutes": 30}}
 
     try:
         with DATA_FILE.open("r", encoding="utf-8") as file:
@@ -23,6 +23,9 @@ def load_data():
         data.setdefault("challenges", [])
         data.setdefault("categories", [])
         data.setdefault("sessions", [])
+        data.setdefault("goals", {"weekly_hours": 5, "daily_minutes": 30})
+        data["goals"].setdefault("weekly_hours", 5)
+        data["goals"].setdefault("daily_minutes", 30)
         # Rebuild category names from saved challenges as a migration safeguard.
         for challenge in data["challenges"]:
             category = challenge.get("category", "").strip()
@@ -43,7 +46,7 @@ def load_data():
             "Data warning",
             "The data file could not be read. Starting with empty data."
         )
-        return {"competitions": [], "challenges": []}
+        return {"competitions": [], "challenges": [], "categories": [], "sessions": [], "goals": {"weekly_hours": 5, "daily_minutes": 30}}
 
 
 def create_automatic_backup():
@@ -272,6 +275,40 @@ class CTFManager:
             value.pack()
             self.stat_values[key] = value
 
+
+        goals_frame = ttk.LabelFrame(
+            self.dashboard_tab, text="Study goals", padding=12
+        )
+        goals_frame.pack(fill="x", pady=(14, 0))
+
+        goal_header = ttk.Frame(goals_frame)
+        goal_header.pack(fill="x")
+        ttk.Label(
+            goal_header, text="Your practice targets",
+            font=("Segoe UI", 11, "bold")
+        ).pack(side="left")
+        ttk.Button(
+            goal_header, text="Edit Goals", command=self.edit_study_goals
+        ).pack(side="right")
+
+        self.goal_summary = ttk.Label(
+            goals_frame, text="Today: 0 / 30 minutes"
+        )
+        self.goal_summary.pack(anchor="w", pady=(8, 3))
+        self.daily_goal_bar = ttk.Progressbar(
+            goals_frame, orient="horizontal", mode="determinate", maximum=100
+        )
+        self.daily_goal_bar.pack(fill="x")
+
+        self.weekly_goal_summary = ttk.Label(
+            goals_frame, text="This week: 0.0 / 5.0 hours"
+        )
+        self.weekly_goal_summary.pack(anchor="w", pady=(9, 3))
+        self.weekly_goal_bar = ttk.Progressbar(
+            goals_frame, orient="horizontal", mode="determinate", maximum=100
+        )
+        self.weekly_goal_bar.pack(fill="x")
+
         challenge_insights = ttk.LabelFrame(
             self.dashboard_tab, text="Personal challenge performance", padding=10
         )
@@ -408,8 +445,105 @@ class CTFManager:
 
         self.analytics_data = {"category": {}, "progress": {}, "difficulty": {}}
 
+
+    def edit_study_goals(self):
+        """Edit weekly and daily practice targets."""
+        goals = self.data.setdefault(
+            "goals", {"weekly_hours": 5, "daily_minutes": 30}
+        )
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Edit Study Goals")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(frame, text="Weekly practice goal (hours)").grid(
+            row=0, column=0, sticky="w", pady=7
+        )
+        weekly_entry = ttk.Entry(frame, width=18)
+        weekly_entry.grid(row=0, column=1, pady=7)
+        weekly_entry.insert(0, str(goals.get("weekly_hours", 5)))
+
+        ttk.Label(frame, text="Daily practice target (minutes)").grid(
+            row=1, column=0, sticky="w", pady=7
+        )
+        daily_entry = ttk.Entry(frame, width=18)
+        daily_entry.grid(row=1, column=1, pady=7)
+        daily_entry.insert(0, str(goals.get("daily_minutes", 30)))
+
+        def save_goals():
+            try:
+                weekly_hours = float(weekly_entry.get().strip())
+                daily_minutes = int(daily_entry.get().strip())
+                if weekly_hours <= 0 or daily_minutes <= 0:
+                    raise ValueError
+            except ValueError:
+                messagebox.showwarning(
+                    "Invalid goals",
+                    "Enter a positive weekly hour goal and a positive whole-number daily target.",
+                    parent=dialog
+                )
+                return
+
+            previous = dict(goals)
+            goals["weekly_hours"] = weekly_hours
+            goals["daily_minutes"] = daily_minutes
+            if self.save_and_refresh():
+                self.status.config(text="Study goals updated.")
+                dialog.destroy()
+            else:
+                goals.update(previous)
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=2, column=1, sticky="e", pady=(12, 0))
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(buttons, text="Save Goals", command=save_goals).pack(side="right")
+
+    def refresh_study_goals(self):
+        """Calculate today's and this week's practice against saved targets."""
+        goals = self.data.setdefault(
+            "goals", {"weekly_hours": 5, "daily_minutes": 30}
+        )
+        today = datetime.now().date()
+        week_start = today - timedelta(days=today.weekday())
+        today_minutes = 0
+        week_minutes = 0
+
+        for session in self.data.get("sessions", []):
+            try:
+                session_day = datetime.strptime(
+                    session.get("date", ""), "%Y-%m-%d"
+                ).date()
+                duration = int(session.get("duration", 0))
+            except (TypeError, ValueError):
+                continue
+            if session_day == today:
+                today_minutes += duration
+            if week_start <= session_day <= today:
+                week_minutes += duration
+
+        daily_target = max(1, int(goals.get("daily_minutes", 30)))
+        weekly_target = max(0.01, float(goals.get("weekly_hours", 5)))
+        weekly_target_minutes = weekly_target * 60
+
+        self.goal_summary.config(
+            text=f"Today: {today_minutes} / {daily_target} minutes"
+        )
+        self.daily_goal_bar["value"] = min(
+            100, today_minutes / daily_target * 100
+        )
+        self.weekly_goal_summary.config(
+            text=f"This week: {week_minutes / 60:.1f} / {weekly_target:.1f} hours"
+        )
+        self.weekly_goal_bar["value"] = min(
+            100, week_minutes / weekly_target_minutes * 100
+        )
+
     def refresh_dashboard(self):
         """Recalculate and display statistics from saved records."""
+        self.refresh_study_goals()
         challenges = self.data["challenges"]
         captured = [
             challenge for challenge in challenges if challenge.get("flag", "").strip()
@@ -1052,6 +1186,9 @@ class CTFManager:
         restored_data.setdefault("challenges", [])
         restored_data.setdefault("categories", [])
         restored_data.setdefault("sessions", [])
+        restored_data.setdefault("goals", {"weekly_hours": 5, "daily_minutes": 30})
+        restored_data["goals"].setdefault("weekly_hours", 5)
+        restored_data["goals"].setdefault("daily_minutes", 30)
         for challenge in restored_data["challenges"]:
             category = challenge.get("category", "").strip()
             if category and category.casefold() not in {
