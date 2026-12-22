@@ -1,5 +1,8 @@
 name: Build Windows EXE
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -33,3 +36,25 @@ jobs:
           name: CTFManager-Windows
           path: dist/CTFManager.exe
           if-no-files-found: error
+
+      - name: Publish Windows download to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v5.0
+          name: CTF Manager 5.0
+          target_commitish: main
+          make_latest: true
+          draft: false
+          prerelease: false
+          overwrite_files: true
+          files: dist/CTFManager.exe
+          body: |
+            ## CTF Manager 5.0 — Windows
+
+            Download **CTFManager.exe** below and run it on Windows 10 or Windows 11.
+
+            - No Python installation is required.
+            - Your data is stored locally beside the executable.
+            - Keep your `ctf_data.json`, `backups/`, and `attachments/` together with the application.
+
+            This is the stable Version 5.0 Windows build.
