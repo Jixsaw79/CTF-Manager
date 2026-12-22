@@ -4,8 +4,19 @@ A Python desktop application for organizing Capture The Flag (CTF) competitions,
 
 **Repository:** https://github.com/Jixsaw79/CTF-Manager
 
+## Download for Windows
+
+**[Download CTF Manager 5.0 for Windows](https://github.com/Jixsaw79/CTF-Manager/releases/latest/download/CTFManager.exe)**
+
+This is the direct download for the latest stable Windows executable. No Python installation is required. If the direct download is unavailable while a new build is running, visit the [Releases page](https://github.com/Jixsaw79/CTF-Manager/releases) and download `CTFManager.exe` from the latest release.
+
+After downloading, place the executable in a normal writable folder and run it. The application creates its local data file, backups, and attachments beside the executable. Keep those files together when moving or backing up the application. Windows may show a SmartScreen warning because the executable is not code-signed; only run a copy downloaded from this repository.
+
+> **Platform:** This project currently provides a Windows `.exe`. It does not currently provide an Android APK.
+
 ## Contents
 
+- [Download for Windows](#download-for-windows)
 - [Features](#current-features)
 - [Requirements](#requirements)
 - [Run the application](#run-the-application)
@@ -102,7 +113,7 @@ You can build a standalone Windows application on a Windows computer:
 
 The build script installs PyInstaller and packages the app as a single windowed executable. You do not need to install PyInstaller to run an already-built EXE.
 
-You can also build it automatically from GitHub: open the repository's **Actions** tab, select **Build Windows EXE**, run the workflow, and download the `CTFManager-Windows` artifact after it completes.
+You can also download the ready-to-run executable from the [latest GitHub Release](https://github.com/Jixsaw79/CTF-Manager/releases/latest). The GitHub Actions workflow publishes the Windows executable to that release automatically after the tests and build succeed. The workflow artifact remains available from the **Actions** tab for troubleshooting.
 
 **Important:** Keep the EXE in a folder where you have write permission. The app stores `ctf_data.json`, `backups/`, and `attachments/` beside the EXE. Keep these items together when moving the application to another computer. Back up this folder regularly.
 
