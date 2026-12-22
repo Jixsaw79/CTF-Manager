@@ -1,6 +1,17 @@
 # CTF Manager
 
-A desktop application for keeping track of Capture The Flag (CTF) competitions and challenges.
+A Python desktop application for organizing Capture The Flag (CTF) competitions, challenges, practice sessions, flags, and writeups.
+
+**Repository:** https://github.com/Jixsaw79/CTF-Manager
+
+## Contents
+
+- [Features](#current-features)
+- [Requirements](#requirements)
+- [Run the application](#run-the-application)
+- [Build a Windows executable](#build-a-windows-executable)
+- [Automated checks](#automated-checks)
+- [Project status](#project-status)
 
 ## Current features
 
